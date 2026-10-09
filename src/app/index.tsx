@@ -1,98 +1,152 @@
-import * as Device from 'expo-device';
-import { Platform, StyleSheet } from 'react-native';
+
+import { useState } from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { AnimatedIcon } from '@/components/animated-icon';
-import { HintRow } from '@/components/hint-row';
-import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
-import { WebBadge } from '@/components/web-badge';
-import { BottomTabInset, MaxContentWidth, Spacing } from '@/constants/theme';
-
-function getDevMenuHint() {
-  if (Platform.OS === 'web') {
-    return <ThemedText type="small">use browser devtools</ThemedText>;
-  }
-  if (Device.isDevice) {
-    return (
-      <ThemedText type="small">
-        shake device or press <ThemedText type="code">m</ThemedText> in terminal
-      </ThemedText>
-    );
-  }
-  const shortcut = Platform.OS === 'android' ? 'cmd+m (or ctrl+m)' : 'cmd+d';
-  return (
-    <ThemedText type="small">
-      press <ThemedText type="code">{shortcut}</ThemedText>
-    </ThemedText>
-  );
-}
-
 export default function HomeScreen() {
+  const [startTime, setStartTime] = useState<number | null>(null);
+  const [lastTrip, setLastTrip] = useState<{
+    start: number;
+    end: number;
+  } | null>(null);
+
+  const isDriving = startTime !== null;
+
+  function startTrip() {
+    setStartTime(Date.now());
+    setLastTrip(null);
+  }
+
+  function endTrip() {
+    if (startTime === null) return;
+
+    setLastTrip({
+      start: startTime,
+      end: Date.now(),
+    });
+
+    setStartTime(null);
+  }
+
   return (
-    <ThemedView style={styles.container}>
-      <SafeAreaView style={styles.safeArea}>
-        <ThemedView style={styles.heroSection}>
-          <AnimatedIcon />
-          <ThemedText type="title" style={styles.title}>
-            Welcome to&nbsp;Expo
-          </ThemedText>
-        </ThemedView>
+    <SafeAreaView style={styles.container}>
+      <Text style={styles.title}>RoadMetrics</Text>
+      <Text style={styles.subtitle}>Smart Driving Tracker</Text>
 
-        <ThemedText type="code" style={styles.code}>
-          get started
-        </ThemedText>
+      <View style={styles.card}>
+        <Text style={styles.status}>
+          {isDriving ? '🟢 Trip in Progress' : '⚪ No Active Trip'}
+        </Text>
 
-        <ThemedView type="backgroundElement" style={styles.stepContainer}>
-          <HintRow
-            title="Try editing"
-            hint={<ThemedText type="code">src/app/index.tsx</ThemedText>}
-          />
-          <HintRow title="Dev tools" hint={getDevMenuHint()} />
-          <HintRow
-            title="Fresh start"
-            hint={<ThemedText type="code">npm run reset-project</ThemedText>}
-          />
-        </ThemedView>
+        {isDriving && (
+          <Text style={styles.info}>
+            Started at: {new Date(startTime).toLocaleTimeString()}
+          </Text>
+        )}
+      </View>
 
-        {Platform.OS === 'web' && <WebBadge />}
-      </SafeAreaView>
-    </ThemedView>
+      <Pressable
+        style={[
+          styles.button,
+          styles.startButton,
+          isDriving && styles.disabled,
+        ]}
+        onPress={startTrip}
+        disabled={isDriving}
+      >
+        <Text style={styles.buttonText}>Start Trip</Text>
+      </Pressable>
+
+      <Pressable
+        style={[
+          styles.button,
+          styles.stopButton,
+          !isDriving && styles.disabled,
+        ]}
+        onPress={endTrip}
+        disabled={!isDriving}
+      >
+        <Text style={styles.buttonText}>End Trip</Text>
+      </Pressable>
+
+      {lastTrip !== null && (
+        <View style={styles.card}>
+          <Text style={styles.summaryTitle}>Last Trip Summary</Text>
+          <Text>
+            Start: {new Date(lastTrip.start).toLocaleTimeString()}
+          </Text>
+          <Text>
+            End: {new Date(lastTrip.end).toLocaleTimeString()}
+          </Text>
+          <Text>
+            Duration: {Math.round(
+              (lastTrip.end - lastTrip.start) / 1000
+            )} seconds
+          </Text>
+        </View>
+      )}
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
+    backgroundColor: '#f1f5f9',
     justifyContent: 'center',
-    flexDirection: 'row',
-  },
-  safeArea: {
-    flex: 1,
-    paddingHorizontal: Spacing.four,
-    alignItems: 'center',
-    gap: Spacing.three,
-    paddingBottom: BottomTabInset + Spacing.three,
-    maxWidth: MaxContentWidth,
-  },
-  heroSection: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    flex: 1,
-    paddingHorizontal: Spacing.four,
-    gap: Spacing.four,
+    padding: 24,
   },
   title: {
+    fontSize: 34,
+    fontWeight: 'bold',
+    textAlign: 'center',
+    color: '#0f172a',
+  },
+  subtitle: {
+    fontSize: 16,
+    textAlign: 'center',
+    color: '#64748b',
+    marginBottom: 35,
+  },
+  card: {
+    backgroundColor: '#ffffff',
+    borderRadius: 14,
+    padding: 24,
+    marginBottom: 24,
+    gap: 8,
+  },
+  status: {
+    fontSize: 20,
+    fontWeight: '600',
     textAlign: 'center',
   },
-  code: {
-    textTransform: 'uppercase',
+  info: {
+    fontSize: 15,
+    textAlign: 'center',
   },
-  stepContainer: {
-    gap: Spacing.three,
-    alignSelf: 'stretch',
-    paddingHorizontal: Spacing.three,
-    paddingVertical: Spacing.four,
-    borderRadius: Spacing.four,
+  button: {
+    padding: 18,
+    borderRadius: 12,
+    alignItems: 'center',
+    marginBottom: 14,
+  },
+  startButton: {
+    backgroundColor: '#16a34a',
+  },
+  stopButton: {
+    backgroundColor: '#dc2626',
+  },
+  disabled: {
+    opacity: 0.4,
+  },
+  buttonText: {
+    fontSize: 18,
+    fontWeight: 'bold',
+    color: '#ffffff',
+  },
+  summaryTitle: {
+    fontSize: 18,
+    fontWeight: 'bold',
+    marginBottom: 8,
   },
 });
