@@ -1,7 +1,7 @@
 
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { ScreenSafeArea } from '@/components/screen-safe-area';
 
 export default function HomeScreen() {
   const [startTime, setStartTime] = useState<number | null>(null);
@@ -29,7 +29,7 @@ export default function HomeScreen() {
   }
 
   return (
-    <SafeAreaView style={styles.container}>
+    <ScreenSafeArea style={styles.container}>
       <Text style={styles.title}>RoadMetrics</Text>
       <Text style={styles.subtitle}>Smart Driving Tracker</Text>
 
@@ -85,7 +85,7 @@ export default function HomeScreen() {
           </Text>
         </View>
       )}
-    </SafeAreaView>
+    </ScreenSafeArea>
   );
 }
 
