@@ -92,11 +92,11 @@ function TripDetails({ result }: { result: Result }) {
 
       <View style={styles.tiles}>
         <View style={styles.tile}>
-          <Text style={styles.tileValue}>{formatDuration(statistics.durationSeconds)}</Text>
+          <Text style={styles.tileValue} numberOfLines={1} adjustsFontSizeToFit>{formatDuration(statistics.durationSeconds)}</Text>
           <Text style={styles.tileLabel}>Duration</Text>
         </View>
         <View style={styles.tile}>
-          <Text style={styles.tileValue}>{formatSpeedKmh(statistics.maximumSpeedKmh)}</Text>
+          <Text style={styles.tileValue} numberOfLines={1} adjustsFontSizeToFit>{formatSpeedKmh(statistics.maximumSpeedKmh)}</Text>
           <Text style={styles.tileLabel}>Max speed km/h</Text>
         </View>
       </View>
