@@ -1,21 +1,30 @@
-import { useCallback, useEffect, useState } from 'react';
 import { useLocalSearchParams } from 'expo-router';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { ScreenSafeArea } from '@/components/screen-safe-area';
+import { LoadingMessage, StateMessage } from '@/components/trips/state-message';
+import { Palette, Radius } from '@/constants/palette';
 import { statisticsExampleTrip } from '@/fixtures/trips';
-import { useTheme } from '@/hooks/use-theme';
 import { SavedTripNotFoundError } from '@/lib/local-trip-store';
+import {
+  formatDuration,
+  formatLongDate,
+  formatSpeedKmh,
+  formatTime,
+  formatTimeWithSeconds,
+  sourceLabel,
+} from '@/lib/trip-format';
+import { collectionNotices } from '@/lib/trip-history';
 import { loadTripWithStatistics } from '@/lib/trip-statistics';
 import { localTrips } from '@/storage/local-trips';
 
 type Result = Awaited<ReturnType<typeof loadTripWithStatistics>>;
-type ScreenState = { kind: 'loading' | 'empty' } | { kind: 'error'; message: string } | { kind: 'ready'; result: Result };
-
-function displayTime(value: string | null): string {
-  if (value === null || !Number.isFinite(Date.parse(value))) return 'Unavailable';
-  return new Date(value).toLocaleString();
-}
+type ScreenState =
+  | { kind: 'loading' }
+  | { kind: 'missing' }
+  | { kind: 'error' }
+  | { kind: 'ready'; result: Result };
 
 export default function SavedTripScreen() {
   const params = useLocalSearchParams<{ tripId?: string; driverProfileId?: string }>();
@@ -25,109 +34,147 @@ export default function SavedTripScreen() {
 }
 
 function SavedTripDetails({ tripId, profileId }: { tripId: string; profileId: string }) {
-  const colors = useTheme();
-  const isExample = tripId === statisticsExampleTrip.id && profileId === statisticsExampleTrip.driverProfileId;
   const [state, setState] = useState<ScreenState>({ kind: 'loading' });
   const [attempt, setAttempt] = useState(0);
-  const [saving, setSaving] = useState(false);
-  const [saveError, setSaveError] = useState<string | null>(null);
-
-  const readTrip = useCallback(() => loadTripWithStatistics(localTrips.getTrip, profileId, tripId), [profileId, tripId]);
 
   useEffect(() => {
     let active = true;
-    readTrip().then(result => {
-      if (active) setState({ kind: 'ready', result });
-    }).catch(error => {
-      if (active) setState(error instanceof SavedTripNotFoundError
-        ? { kind: 'empty' }
-        : { kind: 'error', message: 'The saved trip could not be loaded. Please try again.' });
-    });
+    loadTripWithStatistics(localTrips.getTrip, profileId, tripId)
+      .then(result => { if (active) setState({ kind: 'ready', result }); })
+      .catch(error => {
+        if (active) setState({ kind: error instanceof SavedTripNotFoundError ? 'missing' : 'error' });
+      });
     return () => { active = false; };
-  }, [readTrip, attempt]);
+  }, [profileId, tripId, attempt]);
 
-  async function saveExample() {
-    if (saving) return;
-    setSaving(true);
-    setSaveError(null);
-    try {
-      await localTrips.saveTrip(statisticsExampleTrip);
-      setState({ kind: 'loading' });
-      setAttempt(value => value + 1);
-    } catch {
-      setSaveError('The example trip could not be saved. Please try again.');
-    } finally {
-      setSaving(false);
-    }
+  function retry() {
+    setState({ kind: 'loading' });
+    setAttempt(value => value + 1);
   }
 
   return (
-    <ScreenSafeArea style={[styles.screen, { backgroundColor: colors.background }]}>
+    <ScreenSafeArea edges={['left', 'right', 'bottom']} style={styles.screen}>
       <ScrollView contentContainerStyle={styles.content}>
-        <Text style={[styles.eyebrow, { color: colors.textSecondary }]}>ROADMETRICS / TRIPS</Text>
-        <Text accessibilityRole="header" style={[styles.title, { color: colors.text }]}>Trip details</Text>
-        <Text style={[styles.intro, { color: colors.textSecondary }]}>Review the timing and speed readings from a saved journey.</Text>
-
-        {state.kind === 'loading' ? <ActivityIndicator accessibilityLabel="Loading saved trip" color="#0f766e" /> : null}
-        {state.kind === 'empty' ? (
-          <View style={[styles.card, { backgroundColor: colors.backgroundElement }]}>
-            <Text style={[styles.heading, { color: colors.text }]}>No trip saved yet</Text>
-            <Text style={[styles.body, { color: colors.textSecondary }]}>{isExample
-              ? 'Save an example trip to try the statistics screen. Its data stays on this device and will be available when you reopen the app.'
-              : 'This trip is not available on this device.'}</Text>
-            {isExample ? <Pressable accessibilityRole="button" accessibilityState={{ disabled: saving }} disabled={saving} onPress={saveExample} style={[styles.button, saving && styles.disabled]}>
-              <Text style={styles.buttonText}>{saving ? 'Savingâ€¦' : 'Save example trip'}</Text>
-            </Pressable> : null}
-            {saveError ? <Text accessibilityRole="alert" style={[styles.body, { color: colors.text }]}>{saveError}</Text> : null}
-          </View>
+        {state.kind === 'loading' ? <LoadingMessage label="Loading trip" /> : null}
+        {state.kind === 'missing' ? (
+          <StateMessage
+            title="Trip not available"
+            message="This trip is not on this device, or you no longer have access to it. Go back to choose another trip."
+          />
         ) : null}
-        {state.kind === 'error' ? <Text accessibilityRole="alert" style={[styles.body, { color: colors.text }]}>{state.message}</Text> : null}
-        {state.kind === 'ready' ? (
-          <View style={[styles.card, { backgroundColor: colors.backgroundElement }]}>
-            <Text style={[styles.heading, { color: colors.text }]}>{isExample ? 'Example trip' : 'Saved trip'}</Text>
-            <Text style={[styles.body, { color: colors.textSecondary }]}>Saved on this device</Text>
-            <View style={styles.metrics}>
-              <View style={styles.metric}>
-                <Text style={[styles.label, { color: colors.textSecondary }]}>Duration</Text>
-                <Text style={[styles.value, { color: colors.text }]}>{state.result.statistics.durationSeconds === null ? 'Unavailable' : `${state.result.statistics.durationSeconds.toLocaleString()} s`}</Text>
-              </View>
-              <View style={styles.metric}>
-                <Text style={[styles.label, { color: colors.textSecondary }]}>Maximum speed</Text>
-                <Text style={[styles.value, { color: colors.text }]}>{state.result.statistics.maximumSpeedKmh === null ? 'Unavailable' : `${state.result.statistics.maximumSpeedKmh.toLocaleString(undefined, { maximumFractionDigits: 1 })} km/h`}</Text>
-              </View>
-            </View>
-            <Text style={[styles.label, { color: colors.textSecondary }]}>Started</Text>
-            <Text style={[styles.body, { color: colors.text }]}>{displayTime(state.result.trip.startedAt)}</Text>
-            <Text style={[styles.label, { color: colors.textSecondary }]}>Ended</Text>
-            <Text style={[styles.body, { color: colors.text }]}>{displayTime(state.result.trip.endedAt)}</Text>
-            <Text style={[styles.body, { color: colors.textSecondary }]}>{state.result.trip.samples.length.toLocaleString()} readings</Text>
-            {isExample ? <Text style={[styles.body, { color: colors.textSecondary }]}>Example data for checking trip statistics.</Text> : null}
-          </View>
+        {state.kind === 'error' ? (
+          <StateMessage
+            isError
+            title="Trip could not be loaded"
+            message="This trip could not be opened. Try again, or go back to your trips."
+            actionLabel="Try again"
+            onAction={retry}
+          />
         ) : null}
-        {state.kind !== 'loading' ? <Pressable accessibilityRole="button" onPress={() => { setState({ kind: 'loading' }); setAttempt(value => value + 1); }} style={styles.reload}>
-          <Text style={[styles.reloadText, { color: colors.text }]}>{state.kind === 'error' ? 'Try again' : 'Reload saved trip'}</Text>
-        </Pressable> : null}
+        {state.kind === 'ready' ? <TripDetails result={state.result} /> : null}
       </ScrollView>
     </ScreenSafeArea>
   );
 }
 
+function TripDetails({ result }: { result: Result }) {
+  const { trip, statistics } = result;
+  const hasRoute = trip.samples.some(s => s.latitude !== null && s.longitude !== null);
+
+  return (
+    <>
+      <View style={styles.headerRow}>
+        <Text style={styles.date}>
+          {trip.startedAt ? `${formatLongDate(trip.startedAt)} · ${formatTime(trip.startedAt)}` : 'Date unavailable'}
+        </Text>
+        <Text style={styles.badge}>{sourceLabel(trip.source)}</Text>
+      </View>
+
+      <View style={styles.tiles}>
+        <View style={styles.tile}>
+          <Text style={styles.tileValue}>{formatDuration(statistics.durationSeconds)}</Text>
+          <Text style={styles.tileLabel}>Duration</Text>
+        </View>
+        <View style={styles.tile}>
+          <Text style={styles.tileValue}>{formatSpeedKmh(statistics.maximumSpeedKmh)}</Text>
+          <Text style={styles.tileLabel}>Max speed km/h</Text>
+        </View>
+      </View>
+
+      <Text accessibilityRole="header" style={styles.section}>Trip timeline</Text>
+      <TimelineRow label="Trip started" value={formatTimeWithSeconds(trip.startedAt)} />
+      <TimelineRow label="Trip ended" value={formatTimeWithSeconds(trip.endedAt)} />
+
+      <Text accessibilityRole="header" style={styles.section}>Collection</Text>
+      <View style={styles.card}>
+        <Text style={styles.body}>{trip.samples.length.toLocaleString()} readings recorded</Text>
+        <Text style={styles.body}>{hasRoute ? 'Route recorded.' : 'Route unavailable for this trip.'}</Text>
+      </View>
+      {collectionNotices(trip).map(notice => (
+        <View key={notice} accessibilityRole="alert" style={styles.notice}>
+          <Text style={styles.noticeTitle}>Collection gaps found</Text>
+          <Text style={styles.noticeBody}>{notice}</Text>
+        </View>
+      ))}
+
+      <Text accessibilityRole="header" style={styles.section}>Driving analysis</Text>
+      <View style={styles.card}>
+        <Text style={styles.body}>Driving analysis is not available for this trip yet, so it has no score.</Text>
+        <Pressable accessibilityRole="button" accessibilityState={{ disabled: true }} disabled style={styles.disabledButton}>
+          <Text style={styles.disabledButtonText}>View driving analysis</Text>
+        </Pressable>
+      </View>
+    </>
+  );
+}
+
+function TimelineRow({ label, value }: { label: string; value: string }) {
+  return (
+    <View style={styles.timelineRow}>
+      <View style={styles.dot} />
+      <View>
+        <Text style={styles.timelineLabel}>{label}</Text>
+        <Text style={styles.timelineValue}>{value}</Text>
+      </View>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
-  screen: { flex: 1 },
-  content: { padding: 24, paddingTop: 96, paddingBottom: 100, gap: 20, width: '100%', maxWidth: 680, alignSelf: 'center' },
-  eyebrow: { fontSize: 12, fontWeight: '700', letterSpacing: 1.5 },
-  title: { fontSize: 34, fontWeight: '700' },
-  intro: { fontSize: 16, lineHeight: 24 },
-  card: { padding: 24, borderRadius: 20, gap: 12 },
-  heading: { fontSize: 22, fontWeight: '600' },
-  body: { fontSize: 15, lineHeight: 23 },
-  metrics: { flexDirection: 'row', flexWrap: 'wrap', gap: 24, paddingVertical: 16 },
-  metric: { flexGrow: 1, flexBasis: 180, gap: 8 },
-  label: { fontSize: 13, fontWeight: '500' },
-  value: { fontSize: 30, fontWeight: '700' },
-  button: { backgroundColor: '#0f766e', padding: 16, borderRadius: 12, alignItems: 'center', marginTop: 8 },
-  buttonText: { color: '#ffffff', fontWeight: '600', fontSize: 16 },
-  disabled: { opacity: 0.5 },
-  reload: { minHeight: 48, justifyContent: 'center', alignItems: 'center' },
-  reloadText: { fontSize: 15, textDecorationLine: 'underline' },
+  screen: { flex: 1, backgroundColor: Palette.background },
+  content: { padding: 20, paddingBottom: 48, gap: 16, width: '100%', maxWidth: 680, alignSelf: 'center' },
+  headerRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12 },
+  date: { flexShrink: 1, fontSize: 15, color: Palette.textSecondary },
+  badge: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: Palette.teal,
+    backgroundColor: Palette.tealSoft,
+    borderRadius: Radius.pill,
+    paddingHorizontal: 12,
+    paddingVertical: 4,
+    overflow: 'hidden',
+  },
+  tiles: { flexDirection: 'row', gap: 12 },
+  tile: { flex: 1, backgroundColor: Palette.surface, borderRadius: Radius.card, padding: 16, gap: 4 },
+  tileValue: { fontSize: 28, fontWeight: '700', color: Palette.text },
+  tileLabel: { fontSize: 13, color: Palette.textSecondary },
+  section: { fontSize: 18, fontWeight: '700', color: Palette.text, marginTop: 8 },
+  timelineRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingLeft: 4 },
+  dot: { width: 10, height: 10, borderRadius: 5, backgroundColor: Palette.teal },
+  timelineLabel: { fontSize: 15, fontWeight: '600', color: Palette.text },
+  timelineValue: { fontSize: 14, color: Palette.textSecondary },
+  card: { backgroundColor: Palette.surface, borderRadius: Radius.card, padding: 16, gap: 10 },
+  body: { fontSize: 15, lineHeight: 22, color: Palette.textSecondary },
+  notice: { backgroundColor: Palette.amberSoft, borderRadius: Radius.card, padding: 16, gap: 4 },
+  noticeTitle: { fontSize: 15, fontWeight: '700', color: Palette.amber },
+  noticeBody: { fontSize: 14, lineHeight: 20, color: Palette.amber },
+  disabledButton: {
+    minHeight: 48,
+    borderRadius: Radius.control,
+    backgroundColor: Palette.border,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  disabledButtonText: { fontSize: 16, fontWeight: '600', color: Palette.textSecondary },
 });
