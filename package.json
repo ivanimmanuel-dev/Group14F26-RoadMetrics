@@ -41,7 +41,7 @@
     "ios": "expo start --ios",
     "web": "expo start --web",
     "lint": "expo lint",
-    "test:statistics": "node --experimental-strip-types --test tests/trip-statistics.test.mjs"
+    "test:statistics": "node --experimental-strip-types --test tests/trip-statistics.test.mjs tests/local-trip-store.test.mjs"
   },
   "private": true
 }
