@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { calculateTripStatistics } from '../src/lib/trip-statistics.ts';
+import { calculateTripStatistics, loadTripWithStatistics } from '../src/lib/trip-statistics.ts';
 import { statisticsExampleTrip } from '../src/fixtures/trips.ts';
 
 const trip = (changes = {}) => ({ ...statisticsExampleTrip, ...changes });
@@ -84,4 +84,65 @@ test('database timestamps with microsecond precision are accepted', () => {
     endedAt: '2026-11-04T12:01:00.750000+00:00',
   }));
   assert.equal(result.durationSeconds, 60.5);
+});
+
+test('loads the selected trip and returns its calculated statistics', async () => {
+  const calls = [];
+  const getTrip = async (driverProfileId, tripId) => {
+    calls.push({ driverProfileId, tripId });
+    return statisticsExampleTrip;
+  };
+  const result = await loadTripWithStatistics(
+    getTrip, statisticsExampleTrip.driverProfileId, statisticsExampleTrip.id,
+  );
+
+  assert.deepEqual(calls, [{
+    driverProfileId: statisticsExampleTrip.driverProfileId,
+    tripId: statisticsExampleTrip.id,
+  }]);
+  assert.equal(result.trip, statisticsExampleTrip);
+  assert.deepEqual(result.statistics, { durationSeconds: 60, maximumSpeedKmh: 72 });
+});
+
+test('retrieval failures are propagated without returning example data', async () => {
+  const failure = new Error('Trip retrieval failed.');
+  const getTrip = async () => { throw failure; };
+  await assert.rejects(
+    loadTripWithStatistics(getTrip, statisticsExampleTrip.driverProfileId, statisticsExampleTrip.id),
+    error => error === failure,
+  );
+});
+
+for (const changes of [{ id: 'another-trip' }, { driverProfileId: 'another-profile' }]) {
+  test(`rejects a mismatched retrieved trip: ${JSON.stringify(changes)}`, async () => {
+    await assert.rejects(
+      loadTripWithStatistics(
+        async () => trip(changes), statisticsExampleTrip.driverProfileId, statisticsExampleTrip.id,
+      ),
+      /does not match the selected trip/,
+    );
+  });
+}
+
+test('retrieved trips without readings keep maximum speed unavailable', async () => {
+  const result = await loadTripWithStatistics(
+    async () => trip({ samples: [] }),
+    statisticsExampleTrip.driverProfileId,
+    statisticsExampleTrip.id,
+  );
+  assert.deepEqual(result.statistics, { durationSeconds: 60, maximumSpeedKmh: null });
+});
+
+test('uses newly retrieved readings on each request', async () => {
+  let speed = 10;
+  const getTrip = async () => trip({ samples: [sample(speed)] });
+  const first = await loadTripWithStatistics(
+    getTrip, statisticsExampleTrip.driverProfileId, statisticsExampleTrip.id,
+  );
+  speed = 20;
+  const second = await loadTripWithStatistics(
+    getTrip, statisticsExampleTrip.driverProfileId, statisticsExampleTrip.id,
+  );
+  assert.equal(first.statistics.maximumSpeedKmh, 36);
+  assert.equal(second.statistics.maximumSpeedKmh, 72);
 });
