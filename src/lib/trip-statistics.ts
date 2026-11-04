@@ -36,3 +36,16 @@ export function calculateTripStatistics(trip: TripStatisticsInput): TripStatisti
 
   return { durationSeconds, maximumSpeedKmh };
 }
+
+export async function loadTripWithStatistics(
+  getTrip: (driverProfileId: string, tripId: string) => Promise<Trip>,
+  driverProfileId: string,
+  tripId: string,
+): Promise<{ trip: Trip; statistics: TripStatistics }> {
+  const trip = await getTrip(driverProfileId, tripId);
+  if (trip.id !== tripId || trip.driverProfileId !== driverProfileId) {
+    throw new Error('The retrieved trip does not match the selected trip.');
+  }
+
+  return { trip, statistics: calculateTripStatistics(trip) };
+}
