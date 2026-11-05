@@ -1,3 +1,4 @@
+import { Image } from 'expo-image';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -153,6 +154,9 @@ function TripRow({ row, onPress }: { row: TripHistoryRow; onPress: () => void })
       accessibilityRole="button"
       onPress={onPress}
       style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
+      <View style={styles.rowIcon}>
+        <Image source={require('@/assets/images/tabIcons/explore.png')} tintColor={Palette.textSecondary} style={styles.rowIconImage} />
+      </View>
       <View style={styles.rowMain}>
         <Text style={styles.rowTitle}>{row.title}</Text>
         <Text style={styles.rowMeta}>{formatShortDate(row.startedAt)} · {formatDuration(row.durationSeconds)}</Text>
@@ -166,6 +170,7 @@ function TripRow({ row, onPress }: { row: TripHistoryRow; onPress: () => void })
         <Text style={[styles.scoreValue, row.score === null && styles.scoreMissing]}>{row.score ?? '--'}</Text>
         <Text style={styles.scoreLabel}>score</Text>
       </View>
+      <Text style={styles.arrow}>→</Text>
     </Pressable>
   );
 }
@@ -194,7 +199,17 @@ const styles = StyleSheet.create({
     backgroundColor: Palette.background,
   },
   pressed: { backgroundColor: Palette.surface },
+  rowIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: Radius.control - 4,
+    backgroundColor: Palette.surface,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  rowIconImage: { width: 20, height: 20 },
   rowMain: { flex: 1, gap: 4 },
+  arrow: { fontSize: 18, color: Palette.textSecondary },
   rowTitle: { fontSize: 17, fontWeight: '700', color: Palette.text },
   rowMeta: { fontSize: 14, color: Palette.textSecondary },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 4 },
