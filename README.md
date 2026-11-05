@@ -8,15 +8,15 @@ Developed for **SENG71000 — Systems Analysis and Design**, Fall 2026, by **Gro
 
 ## Current progress
 
-The repository contains an initial React Native prototype with:
+The Android prototype includes:
 
-- Start Trip and End Trip controls.
-- Active-trip status.
-- Start and end timestamps.
-- A session summary showing trip duration.
-- Controls that prevent starting another session while one is active.
+- Start Trip and End Trip controls with active-session status, start/end times, and a duration summary.
+- Local storage for an example trip that remains available after reopening the app.
+- A Trips list ordered newest first, grouped by month, with All trips, Live, and Imported filters.
+- Saved-trip details showing duration, maximum speed in km/h, a start/end timeline, reading count, and collection notices.
+- Loading, empty, missing-data, and failed-retrieval states.
 
-The prototype currently retains session information in memory. GPS collection, persistent storage, authentication, and driving analysis are planned development work.
+The Home recording controls currently time a session in memory. They are not yet connected to location collection or the saved-trip store. The Trips example provides stored readings for checking statistics and navigation. GPS recording, Supabase authentication and storage, route display, driving-event analysis, scoring, and sharing remain planned work.
 
 ## Technology
 
@@ -54,7 +54,22 @@ For a browser preview:
 npm run web
 ```
 
-To try the current prototype, select **Start Trip**, wait a few seconds, then select **End Trip**. The summary will display the session’s start time, end time, and duration.
+Open the project in Expo Go on an Android phone connected to the same Wi-Fi as the development computer.
+
+To try the Home controls, select **Start Trip**, wait a few seconds, then select **End Trip**. The summary displays the session's start time, end time, and duration.
+
+To try saved-trip review, open **Trips** and select **Save example trip** if the list is empty. Open **Example trip** to see a duration of **1 min 00 sec** and a maximum speed of **72.0 km/h**. Return to the list to try its filters. Close and reopen the project to confirm the example remains saved.
+
+## Checks
+
+```bash
+npm run test:statistics
+npm test -- --runInBand
+npm run lint
+npx tsc --noEmit
+```
+
+The statistics and storage checks cover timestamp validation, speed-unit conversion, missing and zero readings, saved-trip retrieval, and storage failures. The Jest tests cover trip formatting, history ordering, filters, and collection notices.
 
 ## Development plan
 
