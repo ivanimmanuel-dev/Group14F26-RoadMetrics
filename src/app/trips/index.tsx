@@ -158,7 +158,7 @@ function TripRow({ row, onPress }: { row: TripHistoryRow; onPress: () => void })
         <Image source={require('@/assets/images/tabIcons/explore.png')} tintColor={Palette.textSecondary} style={styles.rowIconImage} />
       </View>
       <View style={styles.rowMain}>
-        <Text style={styles.rowTitle}>{row.title}</Text>
+        <Text style={styles.rowTitle}>{row.id === statisticsExampleTrip.id ? 'Example trip' : row.title}</Text>
         <Text style={styles.rowMeta}>{formatShortDate(row.startedAt)} · {formatDuration(row.durationSeconds)}</Text>
         <View style={styles.chips}>
           <Text style={styles.chip}>{sourceLabel(row.source)}</Text>

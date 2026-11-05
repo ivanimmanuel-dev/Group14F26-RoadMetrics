@@ -1,6 +1,6 @@
 import { useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { ScreenSafeArea } from '@/components/screen-safe-area';
 import { LoadingMessage, StateMessage } from '@/components/trips/state-message';
@@ -79,10 +79,12 @@ function SavedTripDetails({ tripId, profileId }: { tripId: string; profileId: st
 
 function TripDetails({ result }: { result: Result }) {
   const { trip, statistics } = result;
+  const isExample = trip.id === statisticsExampleTrip.id && trip.driverProfileId === statisticsExampleTrip.driverProfileId;
   const hasRoute = trip.samples.some(s => s.latitude !== null && s.longitude !== null);
 
   return (
     <>
+      {isExample ? <Text accessibilityRole="header" style={styles.section}>Example trip</Text> : null}
       <View style={styles.headerRow}>
         <Text style={styles.date}>
           {trip.startedAt ? `${formatLongDate(trip.startedAt)} · ${formatTime(trip.startedAt)}` : 'Date unavailable'}
@@ -92,7 +94,7 @@ function TripDetails({ result }: { result: Result }) {
 
       <View style={styles.tiles}>
         <View style={styles.tile}>
-          <Text style={styles.tileValue} numberOfLines={1} adjustsFontSizeToFit>{formatDuration(statistics.durationSeconds)}</Text>
+          <Text style={styles.tileValue} numberOfLines={Platform.OS === 'web' ? undefined : 1} adjustsFontSizeToFit>{formatDuration(statistics.durationSeconds)}</Text>
           <Text style={styles.tileLabel}>Duration</Text>
         </View>
         <View style={styles.tile}>
