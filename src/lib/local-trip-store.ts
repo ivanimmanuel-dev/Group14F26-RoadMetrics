@@ -3,6 +3,7 @@ import type { Trip, TripSample } from '../types/trip';
 type Storage = {
   getItem(key: string): Promise<string | null>;
   setItem(key: string, value: string): Promise<unknown>;
+  getAllKeys(): Promise<readonly string[]>;
 };
 
 export class SavedTripNotFoundError extends Error {
@@ -42,8 +43,12 @@ function savedTrip(value: unknown): value is Trip {
     && Array.isArray(value.samples) && value.samples.every(sample);
 }
 
+function tripKeyPrefix(driverProfileId: string): string {
+  return `roadmetrics:trip:v1:${encodeURIComponent(driverProfileId)}:`;
+}
+
 function tripKey(driverProfileId: string, tripId: string): string {
-  return `roadmetrics:trip:v1:${encodeURIComponent(driverProfileId)}:${encodeURIComponent(tripId)}`;
+  return `${tripKeyPrefix(driverProfileId)}${encodeURIComponent(tripId)}`;
 }
 
 export function createLocalTripStore(storage: Storage) {
@@ -51,6 +56,26 @@ export function createLocalTripStore(storage: Storage) {
     async saveTrip(trip: Trip): Promise<void> {
       if (!savedTrip(trip)) throw new Error('The trip data is invalid.');
       await storage.setItem(tripKey(trip.driverProfileId, trip.id), JSON.stringify(trip));
+    },
+    // Damaged records are skipped so one bad record does not hide the rest.
+    async listTrips(driverProfileId: string): Promise<Trip[]> {
+      const prefix = tripKeyPrefix(driverProfileId);
+      const keys = (await storage.getAllKeys()).filter(key => key.startsWith(prefix));
+      const trips: Trip[] = [];
+      for (const key of keys) {
+        const raw = await storage.getItem(key);
+        if (raw === null) continue;
+        let trip: unknown;
+        try {
+          trip = JSON.parse(raw);
+        } catch {
+          continue;
+        }
+        if (savedTrip(trip) && trip.driverProfileId === driverProfileId && tripKey(driverProfileId, trip.id) === key) {
+          trips.push(trip);
+        }
+      }
+      return trips;
     },
     async getTrip(driverProfileId: string, tripId: string): Promise<Trip> {
       const raw = await storage.getItem(tripKey(driverProfileId, tripId));
