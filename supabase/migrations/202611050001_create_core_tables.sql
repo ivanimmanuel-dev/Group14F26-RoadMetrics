@@ -1,14 +1,13 @@
-
--- Task #52: Core RoadMetrics database schema
+-- Core RoadMetrics database schema
 -- PostgreSQL / Supabase
 
--- 1. Accounts are linked to Supabase Auth users.
+-- Accounts are linked to Supabase Auth users.
 CREATE TABLE public.accounts (
     id UUID PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
     created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
--- 2. Driver profiles belong to accounts.
+-- Driver profiles belong to accounts.
 CREATE TABLE public.driver_profiles (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     account_id UUID NOT NULL REFERENCES public.accounts(id),
@@ -17,7 +16,7 @@ CREATE TABLE public.driver_profiles (
     UNIQUE (id, account_id)
 );
 
--- 3. Trips belong to driver profiles.
+-- Trips belong to driver profiles.
 CREATE TABLE public.trips (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     driver_profile_id UUID NOT NULL
@@ -36,7 +35,7 @@ CREATE TABLE public.trips (
            OR ended_at >= started_at)
 );
 
--- 4. Timestamped readings belong to trips.
+-- Timestamped readings belong to trips.
 CREATE TABLE public.readings (
     trip_id UUID NOT NULL
         REFERENCES public.trips(id) ON DELETE CASCADE,
