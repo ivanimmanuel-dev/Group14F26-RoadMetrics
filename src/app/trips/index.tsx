@@ -1,3 +1,4 @@
+import PendingTripSaves from '@/components/pending-trip-saves';
 import { Image } from 'expo-image';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
@@ -15,10 +16,11 @@ import {
   type TripHistoryFilter,
   type TripHistoryRow,
 } from '@/lib/trip-history';
-import { localTrips } from '@/storage/local-trips';
+import { cloudTrips } from '@/storage/cloud-trips';
+import { getCurrentDriverProfile } from '@/lib/auth';
 
-// There is no driver profile picker yet, so the list uses the example profile.
-const driverProfileId = statisticsExampleTrip.driverProfileId;
+// Trip history belongs to the signed-in driver.
+
 
 const FILTERS: { value: TripHistoryFilter; label: string }[] = [
   { value: 'all', label: 'All trips' },
@@ -32,6 +34,7 @@ type HistoryState =
   | { kind: 'ready'; rows: TripHistoryRow[] };
 
 export default function TripsScreen() {
+  const [driverProfileId, setDriverProfileId] = useState('');
   const [state, setState] = useState<HistoryState>({ kind: 'loading' });
   const [filter, setFilter] = useState<TripHistoryFilter>('all');
   const [refreshing, setRefreshing] = useState(false);
@@ -41,7 +44,9 @@ export default function TripsScreen() {
   // Every load replaces the list, so a trip can never show up twice after a refresh.
   const load = useCallback(async () => {
     try {
-      setState({ kind: 'ready', rows: await loadTripHistory(localTrips.listTrips, driverProfileId) });
+      const profile = await getCurrentDriverProfile();
+      setDriverProfileId(profile.id);
+      setState({ kind: 'ready', rows: await loadTripHistory(cloudTrips.listTrips, profile.id) });
     } catch {
       setState({ kind: 'error' });
     }
@@ -66,7 +71,8 @@ export default function TripsScreen() {
     setSaving(true);
     setSaveFailed(false);
     try {
-      await localTrips.saveTrip(statisticsExampleTrip);
+      const profile = await getCurrentDriverProfile();
+      await cloudTrips.saveTrip({ ...statisticsExampleTrip, id: profile.id, driverProfileId: profile.id });
       await load();
     } catch {
       setSaveFailed(true);
@@ -88,6 +94,7 @@ export default function TripsScreen() {
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} />}>
         <Text accessibilityRole="header" style={styles.title}>Your trips</Text>
         <Text style={styles.subtitle}>Every drive in one place.</Text>
+        <PendingTripSaves onSynced={() => { void load(); }} />
 
         <View accessibilityRole="tablist" style={styles.filters}>
           {FILTERS.map(item => {
@@ -111,7 +118,7 @@ export default function TripsScreen() {
           <StateMessage
             isError
             title="Trips could not be loaded"
-            message="Your saved trips could not be read from this device."
+            message="Your saved trips could not be loaded. Check your connection and retry."
             actionLabel="Retry"
             onAction={retry}
           />
@@ -229,3 +236,4 @@ const styles = StyleSheet.create({
   scoreLabel: { fontSize: 12, color: Palette.textSecondary },
   inlineError: { color: Palette.danger, fontSize: 14 },
 });
+

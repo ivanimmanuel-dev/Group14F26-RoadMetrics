@@ -1,3 +1,5 @@
+import CompletedTripSave from '@/components/completed-trip-save';
+import PendingTripSaves from '@/components/pending-trip-saves';
 
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
@@ -69,6 +71,8 @@ export default function HomeScreen() {
         <Text style={styles.buttonText}>End Trip</Text>
       </Pressable>
 
+      <CompletedTripSave key={lastTrip ? lastTrip.start + ':' + lastTrip.end : 'none'} trip={lastTrip} />
+      <PendingTripSaves />
       {lastTrip !== null && (
         <View style={styles.card}>
           <Text style={styles.summaryTitle}>Last Trip Summary</Text>
