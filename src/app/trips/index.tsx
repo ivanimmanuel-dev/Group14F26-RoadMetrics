@@ -72,7 +72,7 @@ export default function TripsScreen() {
     setSaveFailed(false);
     try {
       const profile = await getCurrentDriverProfile();
-      await cloudTrips.saveTrip({ ...statisticsExampleTrip, id: profile.id, driverProfileId: profile.id });
+      await cloudTrips.saveTrip({ ...statisticsExampleTrip, id: crypto.randomUUID(), driverProfileId: profile.id });
       await load();
     } catch {
       setSaveFailed(true);
@@ -128,7 +128,7 @@ export default function TripsScreen() {
           <StateMessage
             title="No trips yet"
             message="Trips you record or import will appear here. You can save an example trip to see how the list looks."
-            actionLabel={saving ? 'Saving…' : 'Save example trip'}
+            actionLabel={saving ? 'Savingâ€¦' : 'Save example trip'}
             actionDisabled={saving}
             onAction={saveExample}
           />
@@ -166,7 +166,7 @@ function TripRow({ row, onPress }: { row: TripHistoryRow; onPress: () => void })
       </View>
       <View style={styles.rowMain}>
         <Text style={styles.rowTitle}>{row.id === statisticsExampleTrip.id ? 'Example trip' : row.title}</Text>
-        <Text style={styles.rowMeta}>{formatShortDate(row.startedAt)} · {formatDuration(row.durationSeconds)}</Text>
+        <Text style={styles.rowMeta}>{formatShortDate(row.startedAt)} Â· {formatDuration(row.durationSeconds)}</Text>
         <View style={styles.chips}>
           <Text style={styles.chip}>{sourceLabel(row.source)}</Text>
           {row.status !== 'saved' ? <Text style={[styles.chip, styles.chipWarn]}>{statusLabel(row.status)}</Text> : null}
@@ -177,7 +177,7 @@ function TripRow({ row, onPress }: { row: TripHistoryRow; onPress: () => void })
         <Text style={[styles.scoreValue, row.score === null && styles.scoreMissing]}>{row.score ?? '--'}</Text>
         <Text style={styles.scoreLabel}>score</Text>
       </View>
-      <Text style={styles.arrow}>→</Text>
+      <Text style={styles.arrow}>â†’</Text>
     </Pressable>
   );
 }
@@ -236,4 +236,5 @@ const styles = StyleSheet.create({
   scoreLabel: { fontSize: 12, color: Palette.textSecondary },
   inlineError: { color: Palette.danger, fontSize: 14 },
 });
+
 
