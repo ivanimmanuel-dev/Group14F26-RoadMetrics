@@ -17,7 +17,7 @@ import {
 } from '@/lib/trip-format';
 import { collectionNotices } from '@/lib/trip-history';
 import { loadTripWithStatistics } from '@/lib/trip-statistics';
-import { localTrips } from '@/storage/local-trips';
+import { cloudTrips } from '@/storage/cloud-trips';
 
 type Result = Awaited<ReturnType<typeof loadTripWithStatistics>>;
 type ScreenState =
@@ -39,7 +39,7 @@ function SavedTripDetails({ tripId, profileId }: { tripId: string; profileId: st
 
   useEffect(() => {
     let active = true;
-    loadTripWithStatistics(localTrips.getTrip, profileId, tripId)
+    loadTripWithStatistics(cloudTrips.getTrip, profileId, tripId)
       .then(result => { if (active) setState({ kind: 'ready', result }); })
       .catch(error => {
         if (active) setState({ kind: error instanceof SavedTripNotFoundError ? 'missing' : 'error' });
@@ -59,7 +59,7 @@ function SavedTripDetails({ tripId, profileId }: { tripId: string; profileId: st
         {state.kind === 'missing' ? (
           <StateMessage
             title="Trip not available"
-            message="This trip is not on this device, or you no longer have access to it. Go back to choose another trip."
+            message="This trip does not exist, or you do not have access to it. Go back to choose another trip."
           />
         ) : null}
         {state.kind === 'error' ? (
@@ -79,7 +79,7 @@ function SavedTripDetails({ tripId, profileId }: { tripId: string; profileId: st
 
 function TripDetails({ result }: { result: Result }) {
   const { trip, statistics } = result;
-  const isExample = trip.id === statisticsExampleTrip.id && trip.driverProfileId === statisticsExampleTrip.driverProfileId;
+  const isExample = trip.isExample === true;
   const hasRoute = trip.samples.some(s => s.latitude !== null && s.longitude !== null);
 
   return (
@@ -180,3 +180,4 @@ const styles = StyleSheet.create({
   },
   disabledButtonText: { fontSize: 16, fontWeight: '600', color: Palette.textSecondary },
 });
+

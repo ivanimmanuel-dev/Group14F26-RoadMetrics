@@ -1,4 +1,6 @@
+import PendingTripSaves from '@/components/pending-trip-saves';
 import { Image } from 'expo-image';
+import { randomUUID } from 'expo-crypto';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -15,10 +17,11 @@ import {
   type TripHistoryFilter,
   type TripHistoryRow,
 } from '@/lib/trip-history';
-import { localTrips } from '@/storage/local-trips';
+import { cloudTrips } from '@/storage/cloud-trips';
+import { getCurrentDriverProfile } from '@/lib/auth';
 
-// There is no driver profile picker yet, so the list uses the example profile.
-const driverProfileId = statisticsExampleTrip.driverProfileId;
+// Trip history belongs to the signed-in driver.
+
 
 const FILTERS: { value: TripHistoryFilter; label: string }[] = [
   { value: 'all', label: 'All trips' },
@@ -32,6 +35,7 @@ type HistoryState =
   | { kind: 'ready'; rows: TripHistoryRow[] };
 
 export default function TripsScreen() {
+  const [driverProfileId, setDriverProfileId] = useState('');
   const [state, setState] = useState<HistoryState>({ kind: 'loading' });
   const [filter, setFilter] = useState<TripHistoryFilter>('all');
   const [refreshing, setRefreshing] = useState(false);
@@ -41,7 +45,9 @@ export default function TripsScreen() {
   // Every load replaces the list, so a trip can never show up twice after a refresh.
   const load = useCallback(async () => {
     try {
-      setState({ kind: 'ready', rows: await loadTripHistory(localTrips.listTrips, driverProfileId) });
+      const profile = await getCurrentDriverProfile();
+      setDriverProfileId(profile.id);
+      setState({ kind: 'ready', rows: await loadTripHistory(cloudTrips.listTrips, profile.id) });
     } catch {
       setState({ kind: 'error' });
     }
@@ -66,7 +72,8 @@ export default function TripsScreen() {
     setSaving(true);
     setSaveFailed(false);
     try {
-      await localTrips.saveTrip(statisticsExampleTrip);
+      const profile = await getCurrentDriverProfile();
+      await cloudTrips.saveTrip({ ...statisticsExampleTrip, id: randomUUID(), driverProfileId: profile.id });
       await load();
     } catch {
       setSaveFailed(true);
@@ -88,6 +95,7 @@ export default function TripsScreen() {
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} />}>
         <Text accessibilityRole="header" style={styles.title}>Your trips</Text>
         <Text style={styles.subtitle}>Every drive in one place.</Text>
+        <PendingTripSaves onSynced={() => { void load(); }} />
 
         <View accessibilityRole="tablist" style={styles.filters}>
           {FILTERS.map(item => {
@@ -111,7 +119,7 @@ export default function TripsScreen() {
           <StateMessage
             isError
             title="Trips could not be loaded"
-            message="Your saved trips could not be read from this device."
+            message="Your saved trips could not be loaded. Check your connection and retry."
             actionLabel="Retry"
             onAction={retry}
           />
@@ -121,7 +129,7 @@ export default function TripsScreen() {
           <StateMessage
             title="No trips yet"
             message="Trips you record or import will appear here. You can save an example trip to see how the list looks."
-            actionLabel={saving ? 'Saving…' : 'Save example trip'}
+            actionLabel={saving ? 'Savingâ€¦' : 'Save example trip'}
             actionDisabled={saving}
             onAction={saveExample}
           />
@@ -158,8 +166,8 @@ function TripRow({ row, onPress }: { row: TripHistoryRow; onPress: () => void })
         <Image source={require('@/assets/images/tabIcons/explore.png')} tintColor={Palette.textSecondary} style={styles.rowIconImage} />
       </View>
       <View style={styles.rowMain}>
-        <Text style={styles.rowTitle}>{row.id === statisticsExampleTrip.id ? 'Example trip' : row.title}</Text>
-        <Text style={styles.rowMeta}>{formatShortDate(row.startedAt)} · {formatDuration(row.durationSeconds)}</Text>
+        <Text style={styles.rowTitle}>{row.title}</Text>
+        <Text style={styles.rowMeta}>{formatShortDate(row.startedAt)} Â· {formatDuration(row.durationSeconds)}</Text>
         <View style={styles.chips}>
           <Text style={styles.chip}>{sourceLabel(row.source)}</Text>
           {row.status !== 'saved' ? <Text style={[styles.chip, styles.chipWarn]}>{statusLabel(row.status)}</Text> : null}
@@ -170,7 +178,7 @@ function TripRow({ row, onPress }: { row: TripHistoryRow; onPress: () => void })
         <Text style={[styles.scoreValue, row.score === null && styles.scoreMissing]}>{row.score ?? '--'}</Text>
         <Text style={styles.scoreLabel}>score</Text>
       </View>
-      <Text style={styles.arrow}>→</Text>
+      <Text style={styles.arrow}>â†’</Text>
     </Pressable>
   );
 }
@@ -229,3 +237,5 @@ const styles = StyleSheet.create({
   scoreLabel: { fontSize: 12, color: Palette.textSecondary },
   inlineError: { color: Palette.danger, fontSize: 14 },
 });
+
+

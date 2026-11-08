@@ -1,0 +1,96 @@
+import { supabase } from '@/lib/supabase';
+import { SavedTripNotFoundError } from '@/lib/local-trip-store';
+import type { Trip, TripSample } from '@/types/trip';
+
+type TripRow = {
+  id: string;
+  driver_profile_id: string;
+  started_at: string | null;
+  ended_at: string | null;
+  source: Trip['source'];
+  status: Trip['status'];
+  is_example: boolean;
+};
+
+type ReadingRow = {
+  sequence: number;
+  observed_at: string;
+  latitude: number | null;
+  longitude: number | null;
+  speed: number | null;
+  speed_unit: TripSample['speedUnit'];
+  source: TripSample['source'];
+  quality_flags: string[];
+};
+
+async function readTrip(row: TripRow): Promise<Trip> {
+  const samples: TripSample[] = [];
+  for (let offset = 0; ; offset += 1000) {
+    const { data, error } = await supabase
+      .from('readings')
+      .select('*')
+      .eq('trip_id', row.id)
+      .order('sequence')
+      .range(offset, offset + 999);
+    if (error) throw error;
+    const readings = (data ?? []) as ReadingRow[];
+    samples.push(...readings.map(reading => ({
+      sequence: reading.sequence,
+      observedAt: reading.observed_at,
+      latitude: reading.latitude,
+      longitude: reading.longitude,
+      speed: reading.speed,
+      speedUnit: reading.speed_unit,
+      source: reading.source,
+      qualityFlags: reading.quality_flags,
+    })));
+    if (readings.length < 1000) break;
+  }
+  return {
+    id: row.id,
+    driverProfileId: row.driver_profile_id,
+    startedAt: row.started_at,
+    endedAt: row.ended_at,
+    source: row.source,
+    status: row.status,
+    isExample: row.is_example ?? false,
+    samples,
+  };
+}
+
+export const cloudTrips = {
+  async saveTrip(trip: Trip): Promise<void> {
+    const { error } = await supabase.rpc('save_trip', { payload: trip });
+    if (error) throw error;
+  },
+
+  async listTrips(driverProfileId: string): Promise<Trip[]> {
+    const trips: Trip[] = [];
+    for (let offset = 0; ; offset += 100) {
+      const { data, error } = await supabase
+        .from('trips')
+        .select('*')
+        .eq('driver_profile_id', driverProfileId)
+        .order('started_at', { ascending: false, nullsFirst: false })
+        .order('id')
+        .range(offset, offset + 99);
+      if (error) throw error;
+      const rows = (data ?? []) as TripRow[];
+      trips.push(...await Promise.all(rows.map(readTrip)));
+      if (rows.length < 100) break;
+    }
+    return trips;
+  },
+
+  async getTrip(driverProfileId: string, tripId: string): Promise<Trip> {
+    const { data, error } = await supabase
+      .from('trips')
+      .select('*')
+      .eq('driver_profile_id', driverProfileId)
+      .eq('id', tripId)
+      .maybeSingle();
+    if (error) throw error;
+    if (!data) throw new SavedTripNotFoundError();
+    return readTrip(data as TripRow);
+  },
+};

@@ -8,6 +8,7 @@ export const statisticsExampleTrip: Trip = {
   endedAt: '2026-11-04T12:01:00.000Z',
   source: 'csv',
   status: 'saved',
+  isExample: true,
   samples: [0, 10, 20].map((speed, index) => ({
     sequence: index,
     observedAt: new Date(Date.UTC(2026, 10, 4, 12, 0, index * 30)).toISOString(),
