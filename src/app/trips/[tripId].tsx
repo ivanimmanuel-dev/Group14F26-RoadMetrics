@@ -17,7 +17,8 @@ import {
 } from '@/lib/trip-format';
 import { collectionNotices } from '@/lib/trip-history';
 import { loadTripWithStatistics } from '@/lib/trip-statistics';
-import { localTrips } from '@/storage/local-trips';
+import { validateTripQuality } from '@/lib/trip-quality';
+import { cloudTrips } from '@/storage/cloud-trips';
 
 type Result = Awaited<ReturnType<typeof loadTripWithStatistics>>;
 type ScreenState =
@@ -39,7 +40,7 @@ function SavedTripDetails({ tripId, profileId }: { tripId: string; profileId: st
 
   useEffect(() => {
     let active = true;
-    loadTripWithStatistics(localTrips.getTrip, profileId, tripId)
+    loadTripWithStatistics(cloudTrips.getTrip, profileId, tripId)
       .then(result => { if (active) setState({ kind: 'ready', result }); })
       .catch(error => {
         if (active) setState({ kind: error instanceof SavedTripNotFoundError ? 'missing' : 'error' });
@@ -59,7 +60,7 @@ function SavedTripDetails({ tripId, profileId }: { tripId: string; profileId: st
         {state.kind === 'missing' ? (
           <StateMessage
             title="Trip not available"
-            message="This trip is not on this device, or you no longer have access to it. Go back to choose another trip."
+            message="This trip does not exist, or you do not have access to it. Go back to choose another trip."
           />
         ) : null}
         {state.kind === 'error' ? (
@@ -79,8 +80,9 @@ function SavedTripDetails({ tripId, profileId }: { tripId: string; profileId: st
 
 function TripDetails({ result }: { result: Result }) {
   const { trip, statistics } = result;
-  const isExample = trip.id === statisticsExampleTrip.id && trip.driverProfileId === statisticsExampleTrip.driverProfileId;
-  const hasRoute = trip.samples.some(s => s.latitude !== null && s.longitude !== null);
+  const isExample = trip.isExample === true;
+  const quality = validateTripQuality(trip);
+  const hasRoute = quality.intervals.some(interval => interval.routeEligible);
 
   return (
     <>
@@ -111,6 +113,9 @@ function TripDetails({ result }: { result: Result }) {
       <View style={styles.card}>
         <Text style={styles.body}>{trip.samples.length.toLocaleString()} readings recorded</Text>
         <Text style={styles.body}>{hasRoute ? 'Route recorded.' : 'Route unavailable for this trip.'}</Text>
+        <Text style={styles.body}>Route coverage: {quality.coverage === null ? 'Unavailable' : Math.round(quality.coverage * 100) + '%'}</Text>
+        <Text style={styles.body}>Unusable route intervals: {quality.gaps.length}</Text>
+        <Text style={styles.body}>Collection interruptions: {trip.interruptions?.length ?? 0}</Text>
       </View>
       {collectionNotices(trip).map(notice => (
         <View key={notice} accessibilityRole="alert" style={styles.notice}>
@@ -180,3 +185,4 @@ const styles = StyleSheet.create({
   },
   disabledButtonText: { fontSize: 16, fontWeight: '600', color: Palette.textSecondary },
 });
+

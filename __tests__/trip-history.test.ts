@@ -47,6 +47,12 @@ describe('trip history', () => {
     expect(rows.map(row => row.id)).toEqual(['new', 'old', 'none']);
   });
 
+  it('keeps example trip label despite a fresh unique ID', () => {
+    const [row] = buildTripHistory([trip('new-unique-id', at(11, 2), { isExample: true, source: 'csv' })]);
+    expect(row.title).toBe('Example trip');
+    expect(row.id).toBe('new-unique-id');
+  });
+
   it('lists a trip once even if it is supplied twice', () => {
     const t = trip('a', at(11, 2));
     expect(buildTripHistory([t, { ...t }])).toHaveLength(1);

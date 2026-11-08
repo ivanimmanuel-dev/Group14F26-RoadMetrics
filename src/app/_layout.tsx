@@ -1,3 +1,4 @@
+import AuthGate from '@/components/auth-gate';
 import { DarkTheme, DefaultTheme, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { useColorScheme } from 'react-native';
@@ -12,7 +13,8 @@ export default function TabLayout() {
   return (
     <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
       <AnimatedSplashOverlay />
-      <AppTabs />
+      <AuthGate><AppTabs /></AuthGate>
     </ThemeProvider>
   );
 }
+

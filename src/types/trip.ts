@@ -21,10 +21,19 @@ export interface Trip {
   endedAt: string | null;
   source: TripSource;
   status: TripStatus;
+  isExample?: boolean;
+  interruptions?: readonly TripInterruption[];
   samples: readonly TripSample[];
+}
+
+export interface TripInterruption {
+  startedAt: string;
+  endedAt: string | null;
+  reason: string;
 }
 
 export interface TripStatistics {
   durationSeconds: number | null;
   maximumSpeedKmh: number | null;
 }
+

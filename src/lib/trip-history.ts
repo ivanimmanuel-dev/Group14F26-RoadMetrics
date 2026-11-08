@@ -38,7 +38,7 @@ export function buildTripHistory(trips: readonly Trip[]): TripHistoryRow[] {
   const byId = new Map(trips.map(trip => [trip.id, trip]));
   const rows = [...byId.values()].map((trip): TripHistoryRow => ({
     id: trip.id,
-    title: tripTitle(trip.startedAt),
+    title: trip.isExample ? 'Example trip' : tripTitle(trip.startedAt),
     startedAt: trip.startedAt,
     durationSeconds: calculateTripStatistics(trip).durationSeconds,
     source: trip.source,
