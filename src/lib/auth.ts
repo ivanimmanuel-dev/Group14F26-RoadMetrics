@@ -1,7 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { supabase } from './supabase';
 
-type DriverProfile = { id: string; account_id: string; display_name: string };
+export type DriverProfile = { id: string; account_id: string; display_name: string };
 export let cachedDriverProfile: DriverProfile | null = null;
 const loads = new Map<string, Promise<DriverProfile>>();
 
