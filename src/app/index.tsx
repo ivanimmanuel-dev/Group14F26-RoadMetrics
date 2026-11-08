@@ -1,7 +1,8 @@
 
-import { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { ScreenSafeArea } from '@/components/screen-safe-area';
+import * as Location from 'expo-location';
+import { useRef, useState } from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 export default function HomeScreen() {
   const [startTime, setStartTime] = useState<number | null>(null);
@@ -10,21 +11,52 @@ export default function HomeScreen() {
     end: number;
   } | null>(null);
 
+  const locationSubscription = useRef<Location.LocationSubscription | null>(null);
+
+  const [locationReadings, setLocationReadings] = useState<
+    Location.LocationObject[]
+  >([]);
+  
   const isDriving = startTime !== null;
 
-  function startTrip() {
-    setStartTime(Date.now());
+  async function startTrip() {
+    const { status } = await Location.requestForegroundPermissionsAsync();
+  
+    if (status !== 'granted') {
+      alert('Location permission is required to record a trip.');
+      return;
+    }
+  
+    setLocationReadings([]);
     setLastTrip(null);
+  
+    const subscription = await Location.watchPositionAsync(
+      {
+        accuracy: Location.Accuracy.High,
+        timeInterval: 1000,
+        distanceInterval: 5,
+      },
+      (location) => {
+        setLocationReadings((previous) => [...previous, location]);
+      }
+    );
+  
+    locationSubscription.current = subscription;
+    setStartTime(Date.now());
   }
 
   function endTrip() {
     if (startTime === null) return;
-
+  
+    // Stop collecting GPS readings
+    locationSubscription.current?.remove();
+    locationSubscription.current = null;
+  
     setLastTrip({
       start: startTime,
       end: Date.now(),
     });
-
+  
     setStartTime(null);
   }
 
@@ -32,6 +64,10 @@ export default function HomeScreen() {
     <ScreenSafeArea style={styles.container}>
       <Text style={styles.title}>RoadMetrics</Text>
       <Text style={styles.subtitle}>Smart Driving Tracker</Text>
+
+      <Text style={styles.info}>
+  GPS Readings: {locationReadings.length}
+</Text>
 
       <View style={styles.card}>
         <Text style={styles.status}>
