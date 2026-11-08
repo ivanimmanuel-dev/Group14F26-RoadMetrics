@@ -1,38 +1,15 @@
-# Leslie's assigned RoadMetrics work
+# Recording work verification
 
-This maps the 11 open assignments confirmed in Azure Boards' Assigned to me view
-on 2026-11-08 to the implementation in PR #5. All 11 currently show In Progress.
-Tasks 45, 46, 48, 49, 50 and 56 were moved from New to In Progress after checking
-the implementation and automated evidence; the saved states were verified after
-reloading the board. Supabase migration and live database testing remain deferred
-at Leslie's request. No item is marked complete solely because its code exists.
+PR #5 implements foreground recording, finalization, interruption recovery and reading validation. The existing cloud save service retains completed trips and retries.
 
-| Item | Assigned work | Implementation and automated evidence | Remaining |
-| --- | --- | --- | --- |
-| AB#19 | Start recording a trip | One session ID; profile/access and permission checks; ordered readings; Home status and controls. Controller and Home tests cover startup, denial, errors, duplicate taps and cleanup. | Real phone GPS continuity and review. |
-| AB#20 | End a trip | Stops subscription before taking the end time; repeated End reuses the same payload; full readings and markers pass to the existing save service. Empty/partial recordings and retry identity are tested. | Live storage confirmation after migration; phone flow. |
-| AB#27 | Identify gaps and invalid readings | Validation flags invalid coordinates, unavailable speed and unusable times; excludes duplicate/reversed time intervals; exposes route and acceleration eligibility plus coverage. Tests cover boundaries, interruptions, sequence gaps and invalid timestamps. | Team review of the documented quality policy. |
-| AB#38 | Recover recording after interruption | Per-account/profile checkpoints; recovery retains the ID, sequence and buffer; explicit Resume or End; gaps are explained and retained. Tests simulate reopening, interrupted collection, queued writes and disk errors. | Demonstration-phone background/process-termination checks; live save of recovered trips. |
-| AB#44 | Request location permission and collect readings | Permission and watcher failures are caught; native GPS watcher feeds the session; cancellation removes late subscriptions. Permission, startup and teardown tests pass. | Real permitted/denied phone sessions and continued GPS updates. |
-| AB#45 | Attach readings to the active trip | Readings retain observation time, contiguous sequence, coordinates, m/s units, source and missing-speed semantics. The early-startup callback and single-session guard are tested. | PR review and integration into the main branch. |
-| AB#46 | Update recording when permission changes | A permission check and watcher error path interrupt collection without discarding the buffer. Resume and End retain the session. Controller tests cover permission loss and stale callbacks. | Revoke permission on the demonstration phone and verify UI/collection behavior. |
-| AB#48 | Stop collection and finalize the trip | Subscription removal/callback invalidation precede the end timestamp. Repeated End shares the in-flight result and preserves identity. Tests cover late callbacks and repeated End. | PR review and demonstration-phone confirmation. |
-| AB#49 | Finalize complete and partial data | Final payload retains ordered readings, timestamps, units, source and interruption metadata; empty and partial data keep unavailable measurements. Automated tests pass. | Database interruption round trip after the deferred migration. |
-| AB#50 | Test recording controls and interruptions | Automated tests cover repeated taps, denial/errors, stopping, empty recordings, permission loss, leaving Home and recovery. | Execute and record the required phone checks. |
-| AB#56 | Test saved-trip retry and reopening | Tests exercise the real pending-store module with normal/failed saves, simulated lost upload acknowledgement, reopening, owner isolation and duplicate prevention. | Live Supabase/RPC checks and device offline/reopen/retry checks, deferred with the database work. |
+| Work | Verification |
+| --- | --- |
+| AB#19, AB#44, AB#45 | A stable session receives timestamped, ordered GPS readings. Repeated Start and denied permission are covered by automated tests; Android received six readings in eight seconds after removing the distance filter. |
+| AB#46, AB#50 | Automated checks cover permission loss, startup errors, repeated taps and subscription cleanup. Ivan confirmed background interruption and resume on his phone. Phone permission-revocation and process-termination checks remain additional device coverage. |
+| AB#20, AB#48, AB#49, AB#51 | Automated checks cover stopping before finalization, repeated End, empty and partial recordings, timestamps, source units and interruption markers. Phone recording reaches the saved trip details. |
+| AB#47 | Home retains the selected driver and displays elapsed time, reading count, recording state and appropriate controls. Home tests and the phone recording flow pass. |
+| AB#56 | Pending-store tests cover offline drafts, reopening and lost acknowledgements. Live database checks preserve one trip and reading set. The earlier Android offline/retry check passed. |
+| AB#21, AB#57 | Live tests verify recorder-to-database field preservation. The final restart/reopen comparison of an actual GPS phone trip remains outstanding. |
+| AB#27, AB#38 | Quality and checkpoint recovery are implemented and covered by automated tests. Their later-sprint acceptance and additional device checks remain separate. |
 
-## Verified automated results
-
-- 87 Node tests passed.
-- 19 Jest tests across three suites passed.
-- TypeScript and Expo lint passed.
-
-See [recording-validation.md](recording-validation.md) for the checkpoint/quality
-policies, migration prerequisite and step-by-step device/live checklist.
-
-## Completion order
-
-1. Review the software implementation in PR #5 without merging unverified requirements.
-2. Run the phone-only checks; record actual observations rather than inferring them from unit tests.
-3. When the deferred Supabase work resumes, apply the migration and verify live saving, recovery and account isolation.
-4. Update each board item using its own acceptance evidence; complete a parent story only after all its criteria pass.
+Validation on November 8: 87 Node tests, 19 Jest tests, TypeScript and lint passed. The applied interruption migration also passed 73 live assertions with two authenticated accounts. See [recording-validation.md](recording-validation.md) for the phone observations and remaining checks.

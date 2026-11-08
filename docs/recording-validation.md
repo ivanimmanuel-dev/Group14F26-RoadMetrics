@@ -60,15 +60,14 @@ coverage and interruption counts.
 Apply `202611080002_trip_interruptions.sql` through the project's normal Supabase
 migration process before validating cloud interruption round trips. It adds an
 array-valued `trips.interruptions` column and updates the existing atomic save RPC,
-preserving ownership checks and example labels. No live database migration has
-been applied by this change. Verify with an owned driver and a different account.
+preserving ownership checks and example labels. The migration was applied and its round-trip behavior verified on November 8. Verify with an owned driver and a different account.
 
 ## Automated checks
 
 Validated on 2026-11-08: 87 Node tests and 19 Jest tests passed (106 total),
 with TypeScript and Expo ESLint passing. The Home suite allows extra time for
 cold native component initialization on Windows; it contains no timed sleeps.
-Database and device results below remain pending. The dependency lockfile is
+Database and phone observations are recorded below. The dependency lockfile is
 compact JSON to fit the publishing review limit; team dependency data is retained
 with only the existing PR's Expo Location dependency added.
 
@@ -83,25 +82,18 @@ isolation, overlapping writes, draft retention, and retries after reopening.
 Quality tests include the 10-second boundary, invalid/missing readings, duplicate
 and reversed timestamps, gaps, sequence discontinuities, and interruption markers.
 
-## Phone and live integration checks — pending
+## Verification results - November 8, 2026
 
-These checks require a signed-in demonstration device and configured Supabase.
-They have not been executed by the automated controller tests.
+- 87 Node tests and 19 Jest tests passed. TypeScript and Expo lint passed again after the GPS sampling change.
+- The interruption migration was applied to the test project. The recorder and pending-save modules passed 73 live assertions using controlled GPS observations and two authenticated accounts. Fresh reads preserved trip identity, profile, timestamps, ordered readings, units, missing values, flags and interruptions. Repeated saves retained one trip and reading set; cross-account reads and writes remained blocked. Temporary fixtures were removed.
+- On Android, the five-metre distance filter produced only one reading during an indoor recording. With distanceInterval set to zero, the saved trip details showed six readings over eight seconds, 0.7 km/h maximum speed, 61% route coverage and no unusable intervals. The one-second minimum request interval remains in place.
+- Ivan confirmed outdoor GPS accuracy and the background / Interrupted / Resume / End / reopen flow on his phone.
+- The earlier phone offline-save check retained a draft while offline and saved it after reconnecting. The updated controller also passes automated retry, reopening and lost-acknowledgement checks.
 
-| Check | Expected result | Result |
-| --- | --- | --- |
-| Start twice rapidly while allowing permission | One trip and one active subscription | Pending device test |
-| Deny location, then permit and retry | Inactive with explanation, then recording | Pending device test |
-| Force GPS startup failure | Readable error and working retry | Pending device test |
-| Walk outdoors for 30 seconds, End twice | Ordered real readings, one ID/end, no later readings | Pending device test |
-| Leave Home during GPS startup and during recording | No collection after leaving; latest checkpoint recoverable | Pending device test |
-| Revoke location permission | Interrupted, buffer retained, End works | Pending device test |
-| Background, reopen, resume | Explained gap, same ID, continued sequence | Pending device test |
-| Terminate process during recording and reopen | Latest checkpoint, explicit resume or End | Pending device test |
-| End with no readings | Empty saved payload, missing speed unavailable | Pending device test |
-| Save offline, terminate/reopen, retry online | Same trip and readings once | Pending device/live test |
-| Lose upload acknowledgement after server acceptance, retry | One trip and reading set | Pending live RPC test |
-| Save/reopen an interrupted trip after migration | Interruption metadata preserved | Pending live database test |
-| Attempt reads/writes using another account | Denied by ownership policies | Pending live database test |
+The 61% figure measures eligible time coverage, not location accuracy. The short indoor trip has time before the first and after the last reading.
 
-Keep device-dependent tasks and stories open until these results are recorded.
+## Remaining device checks
+
+For Task #57, reopen a GPS trip after restarting the app and compare its ID, times, reading count and measurements with the original recording. The live tests already verify these fields with controlled observations; the complete comparison for a real phone journey is still outstanding.
+
+Permission denial/revocation and process termination/recovery are covered by automated tests. They have not been separately confirmed on the phone. Additional device checks should include these cases and an offline save of a GPS trip.
