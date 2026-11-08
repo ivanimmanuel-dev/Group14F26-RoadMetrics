@@ -102,3 +102,46 @@ test('draft values are snapshotted before queued asynchronous work', async () =>
   await assert.rejects(saving);
   assert.equal((await queue.list('A'))[0].samples[0].speed, 2);
 });
+
+
+test('second draft persists while first upload is held open, including after reopening', async () => {
+  const disk = storage();
+  let releaseFirst;
+  const gate = new Promise(resolve => { releaseFirst = resolve; });
+  let firstUploadStarted;
+  const firstStarted = new Promise(resolve => { firstUploadStarted = resolve; });
+  const queue = createPendingTripStore(disk, async (_owner, value) => {
+    if (value.id === 'one') { firstUploadStarted(); await gate; }
+    throw Error('offline');
+  });
+  const first = queue.save('A', trip('one'));
+  await firstStarted;
+  const second = queue.save('A', trip('two'));
+  await assert.rejects(second, /offline/);
+  const reopened = createPendingTripStore(disk, async () => { throw Error('offline'); });
+  assert.deepEqual((await reopened.list('A')).map(t => t.id).sort(), ['one', 'two']);
+  releaseFirst();
+  await assert.rejects(first, /offline/);
+});
+
+test('older upload acknowledgement cannot delete a newer draft of the same ID', async () => {
+  const disk = storage();
+  let release;
+  const gate = new Promise(resolve => { release = resolve; });
+  let started;
+  const startedPromise = new Promise(resolve => { started = resolve; });
+  const queue = createPendingTripStore(disk, async (_owner, value) => {
+    if (value.samples[0].speed === 2) { started(); await gate; }
+    throw Error('offline');
+  });
+  const first = queue.save('A', trip('one'));
+  await startedPromise;
+  const changed = trip('one');
+  changed.samples[0].speed = 99;
+  const second = queue.save('A', changed);
+  // Read must not be held hostage by the first network request.
+  assert.equal((await queue.list('A'))[0].samples[0].speed, 99);
+  release();
+  await Promise.allSettled([first, second]);
+  assert.equal((await queue.list('A'))[0].samples[0].speed, 99);
+});

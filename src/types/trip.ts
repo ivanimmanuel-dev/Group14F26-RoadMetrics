@@ -21,6 +21,7 @@ export interface Trip {
   endedAt: string | null;
   source: TripSource;
   status: TripStatus;
+  isExample?: boolean;
   samples: readonly TripSample[];
 }
 

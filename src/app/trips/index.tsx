@@ -1,5 +1,6 @@
 import PendingTripSaves from '@/components/pending-trip-saves';
 import { Image } from 'expo-image';
+import { randomUUID } from 'expo-crypto';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -72,7 +73,7 @@ export default function TripsScreen() {
     setSaveFailed(false);
     try {
       const profile = await getCurrentDriverProfile();
-      await cloudTrips.saveTrip({ ...statisticsExampleTrip, id: crypto.randomUUID(), driverProfileId: profile.id });
+      await cloudTrips.saveTrip({ ...statisticsExampleTrip, id: randomUUID(), driverProfileId: profile.id });
       await load();
     } catch {
       setSaveFailed(true);
@@ -165,7 +166,7 @@ function TripRow({ row, onPress }: { row: TripHistoryRow; onPress: () => void })
         <Image source={require('@/assets/images/tabIcons/explore.png')} tintColor={Palette.textSecondary} style={styles.rowIconImage} />
       </View>
       <View style={styles.rowMain}>
-        <Text style={styles.rowTitle}>{row.id === statisticsExampleTrip.id ? 'Example trip' : row.title}</Text>
+        <Text style={styles.rowTitle}>{row.title}</Text>
         <Text style={styles.rowMeta}>{formatShortDate(row.startedAt)} Â· {formatDuration(row.durationSeconds)}</Text>
         <View style={styles.chips}>
           <Text style={styles.chip}>{sourceLabel(row.source)}</Text>

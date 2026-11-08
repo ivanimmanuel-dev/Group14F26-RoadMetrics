@@ -9,6 +9,7 @@ type TripRow = {
   ended_at: string | null;
   source: Trip['source'];
   status: Trip['status'];
+  is_example: boolean;
 };
 
 type ReadingRow = {
@@ -52,6 +53,7 @@ async function readTrip(row: TripRow): Promise<Trip> {
     endedAt: row.ended_at,
     source: row.source,
     status: row.status,
+    isExample: row.is_example ?? false,
     samples,
   };
 }

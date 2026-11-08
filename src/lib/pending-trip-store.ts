@@ -12,11 +12,28 @@ export function createPendingTripStore(
   storage: Storage,
   send: (ownerId: string, trip: Trip) => Promise<void>,
 ) {
+  // Only local storage operations use the disk queue. Network uploads run outside it.
   let chain: Promise<unknown> = Promise.resolve();
+  const uploads = new Map<string, Promise<void>>();
   function run<T>(work: () => Promise<T>): Promise<T> {
     const result = chain.then(work, work);
     chain = result.catch(() => undefined);
     return result;
+  }
+  // Serialize uploads for the same trip ID, preventing older requests overwriting newer saves.
+  function upload(ownerId: string, entry: Entry, raw: string): Promise<void> {
+    const itemKey = key(ownerId, entry.trip.id);
+    const previous = uploads.get(itemKey) ?? Promise.resolve();
+    const next = previous.catch(() => undefined).then(async () => {
+      await send(ownerId, entry.trip);
+      await run(async () => {
+        // A newer save of this ID must not be erased by an older acknowledgement.
+        if (await storage.getItem(itemKey) === raw) await storage.removeItem(itemKey);
+      });
+    });
+    uploads.set(itemKey, next);
+    void next.finally(() => { if (uploads.get(itemKey) === next) uploads.delete(itemKey); }).catch(() => undefined);
+    return next;
   }
   function prefix(ownerId: string) {
     if (!ownerId) throw new Error('A signed-in account is required.');
@@ -46,29 +63,24 @@ export function createPendingTripStore(
   }
   return {
     save(ownerId: string, trip: Trip): Promise<void> {
-      // Snapshot before waiting, so caller changes cannot alter a queued draft.
+      // Snapshot before asynchronous work so caller mutations cannot change the draft.
       const raw = JSON.stringify({ ownerId, createdAt: new Date().toISOString(), trip });
-      return run(async () => {
-        const entry = JSON.parse(raw) as Entry;
-        const itemKey = key(ownerId, entry.trip.id);
-        // Never send until the durable local write has succeeded.
-        await storage.setItem(itemKey, raw);
-        await send(ownerId, entry.trip);
-        // Keep the draft if either the request or acknowledgement fails.
-        await storage.removeItem(itemKey);
-      });
+      const entry = JSON.parse(raw) as Entry;
+      const itemKey = key(ownerId, entry.trip.id);
+      // Persist first, then upload WITHOUT holding the disk queue.
+      return run(async () => { await storage.setItem(itemKey, raw); })
+        .then(() => upload(ownerId, entry, raw));
     },
     list(ownerId: string): Promise<Trip[]> {
       return run(async () => (await entries(ownerId)).map(entry => entry.trip));
     },
     retry(ownerId: string): Promise<{ saved: number; failed: number }> {
-      return run(async () => {
+      return run(() => entries(ownerId)).then(async queued => {
         let saved = 0;
         let failed = 0;
-        for (const entry of await entries(ownerId)) {
+        for (const entry of queued) {
           try {
-            await send(ownerId, entry.trip);
-            await storage.removeItem(key(ownerId, entry.trip.id));
+            await upload(ownerId, entry, JSON.stringify(entry));
             saved++;
           } catch {
             failed++;

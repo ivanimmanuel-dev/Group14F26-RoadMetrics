@@ -79,7 +79,7 @@ function SavedTripDetails({ tripId, profileId }: { tripId: string; profileId: st
 
 function TripDetails({ result }: { result: Result }) {
   const { trip, statistics } = result;
-  const isExample = trip.id === statisticsExampleTrip.id && trip.driverProfileId === statisticsExampleTrip.driverProfileId;
+  const isExample = trip.isExample === true;
   const hasRoute = trip.samples.some(s => s.latitude !== null && s.longitude !== null);
 
   return (
