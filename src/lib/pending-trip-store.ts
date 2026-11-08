@@ -14,22 +14,26 @@ export function createPendingTripStore(
 ) {
   // Only local storage operations use the disk queue. Network uploads run outside it.
   let chain: Promise<unknown> = Promise.resolve();
-  const uploads = new Map<string, Promise<void>>();
+  const uploads = new Map<string, Promise<boolean>>();
   function run<T>(work: () => Promise<T>): Promise<T> {
     const result = chain.then(work, work);
     chain = result.catch(() => undefined);
     return result;
   }
   // Serialize uploads for the same trip ID, preventing older requests overwriting newer saves.
-  function upload(ownerId: string, entry: Entry, raw: string): Promise<void> {
+  function upload(ownerId: string, entry: Entry, raw: string): Promise<boolean> {
     const itemKey = key(ownerId, entry.trip.id);
     const previous = uploads.get(itemKey) ?? Promise.resolve();
     const next = previous.catch(() => undefined).then(async () => {
+      // Skip snapshots replaced or saved while waiting to upload.
+      const current = await run(() => storage.getItem(itemKey));
+      if (current !== raw) return false;
       await send(ownerId, entry.trip);
       await run(async () => {
         // A newer save of this ID must not be erased by an older acknowledgement.
         if (await storage.getItem(itemKey) === raw) await storage.removeItem(itemKey);
       });
+      return true;
     });
     uploads.set(itemKey, next);
     void next.finally(() => { if (uploads.get(itemKey) === next) uploads.delete(itemKey); }).catch(() => undefined);
@@ -80,8 +84,7 @@ export function createPendingTripStore(
         let failed = 0;
         for (const entry of queued) {
           try {
-            await upload(ownerId, entry, JSON.stringify(entry));
-            saved++;
+            if (await upload(ownerId, entry, JSON.stringify(entry))) saved++;
           } catch {
             failed++;
           }

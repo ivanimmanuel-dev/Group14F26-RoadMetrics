@@ -145,3 +145,38 @@ test('older upload acknowledgement cannot delete a newer draft of the same ID', 
   await Promise.allSettled([first, second]);
   assert.equal((await queue.list('A'))[0].samples[0].speed, 99);
 });
+
+test('retry skips a stale snapshot after a newer version saves', async () => {
+  const disk = storage();
+  const server = new Map();
+  let online = false;
+  let releaseFirst;
+  let firstStarted;
+  const gate = new Promise(resolve => { releaseFirst = resolve; });
+  const started = new Promise(resolve => { firstStarted = resolve; });
+
+  const queue = createPendingTripStore(disk, async (_owner, value) => {
+    if (!online) throw Error('offline');
+    if (value.id === 'one') {
+      firstStarted();
+      await gate;
+    }
+    server.set(value.id, structuredClone(value));
+  });
+
+  await assert.rejects(queue.save('A', trip('one')));
+  await assert.rejects(queue.save('A', trip('two')));
+
+  online = true;
+  const retrying = queue.retry('A');
+  await started;
+
+  const newer = trip('two');
+  newer.samples[0].speed = 99;
+  await queue.save('A', newer);
+  releaseFirst();
+
+  assert.deepEqual(await retrying, { saved: 1, failed: 0 });
+  assert.equal(server.get('two').samples[0].speed, 99);
+  assert.deepEqual(await queue.list('A'), []);
+});
