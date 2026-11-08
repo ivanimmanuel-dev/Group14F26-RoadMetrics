@@ -3,12 +3,15 @@ import {
   ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View,
 } from 'react-native';
 import { supabase } from '@/lib/supabase';
-import { getCurrentDriverProfile, signOut } from '@/lib/auth';
+import { getCurrentDriverProfile, signOut, type DriverProfile } from '@/lib/auth';
 import { MinTouchTarget, Palette, Radius } from '@/constants/palette';
+import { DriverProfileProvider } from '@/components/driver-profile-context';
 
 export default function AuthGate({ children }: { children: ReactNode }) {
   const [userId, setUserId] = useState<string | null | undefined>(undefined);
   const [readyFor, setReadyFor] = useState<string | null>(null);
+  const [profile, setProfile] = useState<DriverProfile | null>(null);
+  const [selectedFor, setSelectedFor] = useState<string | null>(null);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [message, setMessage] = useState('');
@@ -41,8 +44,10 @@ export default function AuthGate({ children }: { children: ReactNode }) {
     let active = true;
 
     if (userId) {
-      getCurrentDriverProfile().then(() => {
-        if (active) setReadyFor(userId ?? null);
+      getCurrentDriverProfile().then((driverProfile) => {
+        if (!active) return;
+        setProfile(driverProfile);
+        setReadyFor(userId);
       }).catch((error) => {
         if (active) setMessage(error.message);
       });
@@ -73,6 +78,7 @@ export default function AuthGate({ children }: { children: ReactNode }) {
   async function logout() {
     try {
       await signOut();
+      setSelectedFor(null);
       setMessage('');
     } catch (error) {
       setMessage(error instanceof Error ? error.message : String(error));
@@ -83,13 +89,22 @@ export default function AuthGate({ children }: { children: ReactNode }) {
     return <ActivityIndicator style={styles.loading} color={Palette.teal} />;
   }
 
-  if (userId && readyFor === userId) {
+  if (userId && readyFor === userId && profile) {
+    if (selectedFor !== userId) {
+      return (
+        <ProfileSelection
+          profile={profile}
+          onContinue={() => setSelectedFor(userId)}
+          onSignOut={logout}
+        />
+      );
+    }
     return (
       <View key={userId} style={styles.signedIn}>
         <Pressable accessibilityRole="button" onPress={logout} style={styles.signOut}>
           <Text style={styles.signOutText}>Sign out</Text>
         </Pressable>
-        {children}
+        <DriverProfileProvider value={profile}>{children}</DriverProfileProvider>
       </View>
     );
   }
@@ -160,6 +175,32 @@ export default function AuthGate({ children }: { children: ReactNode }) {
   );
 }
 
+function ProfileSelection({
+  profile, onContinue, onSignOut,
+}: { profile: DriverProfile; onContinue: () => void; onSignOut: () => void }) {
+  return (
+    <ScrollView contentContainerStyle={styles.screen}>
+      <Text accessibilityRole="header" style={styles.title}>Choose a driver</Text>
+      <Text style={styles.subtitle}>Trips you record are saved to this profile.</Text>
+      <View style={styles.profileCard}>
+        <View style={styles.avatar}>
+          <Text style={styles.avatarText}>{profile.display_name.charAt(0).toUpperCase()}</Text>
+        </View>
+        <Text style={styles.profileName}>{profile.display_name}</Text>
+        <Text style={styles.selected}>Selected</Text>
+      </View>
+      <View style={styles.form}>
+        <Pressable accessibilityRole="button" onPress={onContinue} style={styles.primary}>
+          <Text style={styles.primaryText}>Continue</Text>
+        </Pressable>
+        <Pressable accessibilityRole="button" onPress={onSignOut} style={styles.secondary}>
+          <Text style={styles.secondaryText}>Sign out</Text>
+        </Pressable>
+      </View>
+    </ScrollView>
+  );
+}
+
 const styles = StyleSheet.create({
   loading: { flex: 1, backgroundColor: Palette.background },
   signedIn: { flex: 1, paddingTop: 32, backgroundColor: Palette.background },
@@ -211,4 +252,26 @@ const styles = StyleSheet.create({
   },
   secondaryText: { color: Palette.text, fontSize: 16, fontWeight: '600' },
   disabled: { opacity: 0.5 },
+  profileCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    padding: 16,
+    marginBottom: 16,
+    borderRadius: Radius.card,
+    borderWidth: 2,
+    borderColor: Palette.teal,
+    backgroundColor: Palette.tealSoft,
+  },
+  avatar: {
+    width: 44,
+    height: 44,
+    borderRadius: Radius.pill,
+    backgroundColor: Palette.navy,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  avatarText: { color: Palette.navyText, fontSize: 18, fontWeight: '700' },
+  profileName: { flex: 1, fontSize: 18, fontWeight: '600', color: Palette.text },
+  selected: { fontSize: 13, fontWeight: '600', color: Palette.teal },
 });
