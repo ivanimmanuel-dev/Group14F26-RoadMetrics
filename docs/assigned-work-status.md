@@ -1,10 +1,11 @@
 # Leslie's assigned RoadMetrics work
 
-This maps the 11 open assignments retrieved from Azure Boards to the implementation
-in PR #5. The current assignment refresh is awaiting Microsoft sign-in, so this is
-not a claim that the board has no newer assignments. Supabase migration and live
-database testing are deferred at Leslie's request. No item is marked complete here
-solely because its code exists.
+This maps the 11 open assignments confirmed in Azure Boards' Assigned to me view
+on 2026-11-08 to the implementation in PR #5. All 11 currently show In Progress.
+Tasks 45, 46, 48, 49, 50 and 56 were moved from New to In Progress after checking
+the implementation and automated evidence; the saved states were verified after
+reloading the board. Supabase migration and live database testing remain deferred
+at Leslie's request. No item is marked complete solely because its code exists.
 
 | Item | Assigned work | Implementation and automated evidence | Remaining |
 | --- | --- | --- | --- |
@@ -31,8 +32,7 @@ policies, migration prerequisite and step-by-step device/live checklist.
 
 ## Completion order
 
-1. Confirm the refreshed assignment list after Microsoft sign-in, and implement any newly assigned work.
-2. Review the software implementation in PR #5 without merging unverified requirements.
-3. Run the phone-only checks; record actual observations rather than inferring them from unit tests.
-4. When the deferred Supabase work resumes, apply the migration and verify live saving, recovery and account isolation.
-5. Update each board item using its own acceptance evidence; complete a parent story only after all its criteria pass.
+1. Review the software implementation in PR #5 without merging unverified requirements.
+2. Run the phone-only checks; record actual observations rather than inferring them from unit tests.
+3. When the deferred Supabase work resumes, apply the migration and verify live saving, recovery and account isolation.
+4. Update each board item using its own acceptance evidence; complete a parent story only after all its criteria pass.
