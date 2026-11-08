@@ -1,5 +1,6 @@
 import CompletedTripSave from '@/components/completed-trip-save';
 import PendingTripSaves from '@/components/pending-trip-saves';
+import SelectedDriverCard from '@/components/selected-driver-card';
 
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
@@ -34,6 +35,8 @@ export default function HomeScreen() {
     <ScreenSafeArea style={styles.container}>
       <Text style={styles.title}>RoadMetrics</Text>
       <Text style={styles.subtitle}>Smart Driving Tracker</Text>
+
+      <SelectedDriverCard />
 
       <View style={styles.card}>
         <Text style={styles.status}>
