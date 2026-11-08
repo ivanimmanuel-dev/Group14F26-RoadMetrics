@@ -1,9 +1,10 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import {
-  ActivityIndicator, Button, ScrollView, Text, TextInput, View,
+  ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View,
 } from 'react-native';
 import { supabase } from '@/lib/supabase';
 import { getCurrentDriverProfile, signOut } from '@/lib/auth';
+import { MinTouchTarget, Palette, Radius } from '@/constants/palette';
 
 export default function AuthGate({ children }: { children: ReactNode }) {
   const [userId, setUserId] = useState<string | null | undefined>(undefined);
@@ -79,65 +80,135 @@ export default function AuthGate({ children }: { children: ReactNode }) {
   }
 
   if (userId === undefined) {
-    return <ActivityIndicator style={{ flex: 1 }} />;
+    return <ActivityIndicator style={styles.loading} color={Palette.teal} />;
   }
 
   if (userId && readyFor === userId) {
     return (
-      <View key={userId} style={{ flex: 1, paddingTop: 32 }}>
-        <Button title="Sign out" onPress={logout} />
+      <View key={userId} style={styles.signedIn}>
+        <Pressable accessibilityRole="button" onPress={logout} style={styles.signOut}>
+          <Text style={styles.signOutText}>Sign out</Text>
+        </Pressable>
         {children}
       </View>
     );
   }
 
+  const canSubmit = !busy && !!email.trim() && !!password;
+
   return (
-    <ScrollView
-      contentContainerStyle={{
-        flexGrow: 1, justifyContent: 'center',
-        padding: 24, gap: 16, backgroundColor: '#fff',
-      }}
-      keyboardShouldPersistTaps="handled"
-    >
-      <Text style={{ fontSize: 28, color: '#111' }}>RoadMetrics</Text>
+    <ScrollView contentContainerStyle={styles.screen} keyboardShouldPersistTaps="handled">
+      <Text accessibilityRole="header" style={styles.title}>RoadMetrics</Text>
+      <Text style={styles.subtitle}>Smart driving tracker</Text>
+
       {userId ? (
-        <>
-          <Text>{message || 'Preparing your driver profile...'}</Text>
-          <Button title="Retry" onPress={() => setAttempt(n => n + 1)} />
-          <Button title="Sign out" onPress={logout} />
-        </>
+        <View style={styles.form}>
+          {message ? (
+            <Text style={styles.error}>{message}</Text>
+          ) : (
+            <Text style={styles.note}>Preparing your driver profile...</Text>
+          )}
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => setAttempt(n => n + 1)}
+            style={styles.primary}>
+            <Text style={styles.primaryText}>Retry</Text>
+          </Pressable>
+          <Pressable accessibilityRole="button" onPress={logout} style={styles.secondary}>
+            <Text style={styles.secondaryText}>Sign out</Text>
+          </Pressable>
+        </View>
       ) : (
-        <>
+        <View style={styles.form}>
           <TextInput
             placeholder="Email"
+            placeholderTextColor={Palette.textSecondary}
             accessibilityLabel="Email"
             autoCapitalize="none"
             keyboardType="email-address"
             value={email}
             onChangeText={setEmail}
-            style={{ borderWidth: 1, padding: 12, color: '#111' }}
+            style={styles.input}
           />
           <TextInput
             placeholder="Password"
+            placeholderTextColor={Palette.textSecondary}
             accessibilityLabel="Password"
             secureTextEntry
             value={password}
             onChangeText={setPassword}
-            style={{ borderWidth: 1, padding: 12, color: '#111' }}
+            style={styles.input}
           />
-          <Button
-            title={busy ? 'Please wait...' : 'Sign in'}
-            disabled={busy || !email.trim() || !password}
+          {message ? <Text style={styles.error}>{message}</Text> : null}
+          <Pressable
+            accessibilityRole="button"
+            disabled={!canSubmit}
             onPress={() => authenticate(false)}
-          />
-          <Button
-            title="Create account"
-            disabled={busy || !email.trim() || !password}
+            style={[styles.primary, !canSubmit && styles.disabled]}>
+            <Text style={styles.primaryText}>{busy ? 'Please wait...' : 'Sign in'}</Text>
+          </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            disabled={!canSubmit}
             onPress={() => authenticate(true)}
-          />
-          {!!message && <Text style={{ color: '#111' }}>{message}</Text>}
-        </>
+            style={[styles.secondary, !canSubmit && styles.disabled]}>
+            <Text style={styles.secondaryText}>Create account</Text>
+          </Pressable>
+        </View>
       )}
     </ScrollView>
   );
 }
+
+const styles = StyleSheet.create({
+  loading: { flex: 1, backgroundColor: Palette.background },
+  signedIn: { flex: 1, paddingTop: 32, backgroundColor: Palette.background },
+  signOut: { alignSelf: 'flex-end', paddingHorizontal: 16, paddingVertical: 8 },
+  signOutText: { color: Palette.textSecondary, fontSize: 14, fontWeight: '600' },
+  screen: {
+    flexGrow: 1,
+    justifyContent: 'center',
+    padding: 24,
+    gap: 8,
+    backgroundColor: Palette.background,
+  },
+  title: { fontSize: 32, fontWeight: '700', color: Palette.text, textAlign: 'center' },
+  subtitle: { fontSize: 16, color: Palette.textSecondary, textAlign: 'center', marginBottom: 24 },
+  form: { gap: 12 },
+  input: {
+    minHeight: MinTouchTarget,
+    borderWidth: 1,
+    borderColor: Palette.border,
+    borderRadius: Radius.control,
+    backgroundColor: Palette.surface,
+    paddingHorizontal: 14,
+    fontSize: 16,
+    color: Palette.text,
+  },
+  note: { fontSize: 14, color: Palette.textSecondary, textAlign: 'center' },
+  error: {
+    fontSize: 14,
+    color: Palette.danger,
+    backgroundColor: Palette.dangerSoft,
+    borderRadius: Radius.control,
+    padding: 12,
+  },
+  primary: {
+    minHeight: MinTouchTarget,
+    borderRadius: Radius.control,
+    backgroundColor: Palette.navy,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  primaryText: { color: Palette.navyText, fontSize: 16, fontWeight: '600' },
+  secondary: {
+    minHeight: MinTouchTarget,
+    borderRadius: Radius.control,
+    borderWidth: 1,
+    borderColor: Palette.border,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  secondaryText: { color: Palette.text, fontSize: 16, fontWeight: '600' },
+  disabled: { opacity: 0.5 },
+});
