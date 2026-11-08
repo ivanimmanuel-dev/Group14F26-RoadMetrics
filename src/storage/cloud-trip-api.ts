@@ -10,6 +10,7 @@ type TripRow = {
   source: Trip['source'];
   status: Trip['status'];
   is_example: boolean;
+  interruptions: Trip['interruptions'];
 };
 
 type ReadingRow = {
@@ -54,6 +55,7 @@ async function readTrip(row: TripRow): Promise<Trip> {
     source: row.source,
     status: row.status,
     isExample: row.is_example ?? false,
+    interruptions: row.interruptions ?? [],
     samples,
   };
 }
@@ -94,3 +96,4 @@ export const cloudTrips = {
     return readTrip(data as TripRow);
   },
 };
+

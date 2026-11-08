@@ -17,6 +17,7 @@ import {
 } from '@/lib/trip-format';
 import { collectionNotices } from '@/lib/trip-history';
 import { loadTripWithStatistics } from '@/lib/trip-statistics';
+import { validateTripQuality } from '@/lib/trip-quality';
 import { cloudTrips } from '@/storage/cloud-trips';
 
 type Result = Awaited<ReturnType<typeof loadTripWithStatistics>>;
@@ -80,7 +81,8 @@ function SavedTripDetails({ tripId, profileId }: { tripId: string; profileId: st
 function TripDetails({ result }: { result: Result }) {
   const { trip, statistics } = result;
   const isExample = trip.isExample === true;
-  const hasRoute = trip.samples.some(s => s.latitude !== null && s.longitude !== null);
+  const quality = validateTripQuality(trip);
+  const hasRoute = quality.intervals.some(interval => interval.routeEligible);
 
   return (
     <>
@@ -111,6 +113,9 @@ function TripDetails({ result }: { result: Result }) {
       <View style={styles.card}>
         <Text style={styles.body}>{trip.samples.length.toLocaleString()} readings recorded</Text>
         <Text style={styles.body}>{hasRoute ? 'Route recorded.' : 'Route unavailable for this trip.'}</Text>
+        <Text style={styles.body}>Route coverage: {quality.coverage === null ? 'Unavailable' : Math.round(quality.coverage * 100) + '%'}</Text>
+        <Text style={styles.body}>Unusable route intervals: {quality.gaps.length}</Text>
+        <Text style={styles.body}>Collection interruptions: {trip.interruptions?.length ?? 0}</Text>
       </View>
       {collectionNotices(trip).map(notice => (
         <View key={notice} accessibilityRole="alert" style={styles.notice}>

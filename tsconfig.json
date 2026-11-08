@@ -2,7 +2,8 @@
   "extends": "expo/tsconfig.base",
   "compilerOptions": {
     "strict": true,
-    "types": ["jest"],
+    "allowImportingTsExtensions": true,
+    "types": ["jest", "expo/types"],
     "paths": {
       "@/*": [
         "./src/*"
@@ -19,3 +20,4 @@
     "expo-env.d.ts"
   ]
 }
+

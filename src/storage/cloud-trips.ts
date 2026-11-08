@@ -23,8 +23,14 @@ const pending = createPendingTripStore(AsyncStorage, async (owner, trip) => {
 
 export const cloudTrips = {
   ...remoteTrips,
-  async saveTrip(trip: Trip): Promise<void> {
-    try { await pending.save(await ownerId(), trip); }
+  async saveTrip(trip: Trip, expectedOwnerId?: string): Promise<void> {
+    try {
+      const owner = await ownerId();
+      if (expectedOwnerId !== undefined && owner !== expectedOwnerId) {
+        throw new Error('Sign in to the account that owns this recording.');
+      }
+      await pending.save(owner, trip);
+    }
     finally { notify(); }
   },
 };
@@ -40,3 +46,4 @@ export function subscribePending(listener: () => void) {
   listeners.add(listener);
   return () => { listeners.delete(listener); };
 }
+
