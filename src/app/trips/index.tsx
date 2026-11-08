@@ -20,9 +20,6 @@ import {
 import { cloudTrips } from '@/storage/cloud-trips';
 import { getCurrentDriverProfile } from '@/lib/auth';
 
-// Trip history belongs to the signed-in driver.
-
-
 const FILTERS: { value: TripHistoryFilter; label: string }[] = [
   { value: 'all', label: 'All trips' },
   { value: 'gps', label: 'Live' },
@@ -129,7 +126,7 @@ export default function TripsScreen() {
           <StateMessage
             title="No trips yet"
             message="Trips you record or import will appear here. You can save an example trip to see how the list looks."
-            actionLabel={saving ? 'Savingâ€¦' : 'Save example trip'}
+            actionLabel={saving ? 'Saving…' : 'Save example trip'}
             actionDisabled={saving}
             onAction={saveExample}
           />
@@ -167,7 +164,7 @@ function TripRow({ row, onPress }: { row: TripHistoryRow; onPress: () => void })
       </View>
       <View style={styles.rowMain}>
         <Text style={styles.rowTitle}>{row.title}</Text>
-        <Text style={styles.rowMeta}>{formatShortDate(row.startedAt)} Â· {formatDuration(row.durationSeconds)}</Text>
+        <Text style={styles.rowMeta}>{formatShortDate(row.startedAt)} · {formatDuration(row.durationSeconds)}</Text>
         <View style={styles.chips}>
           <Text style={styles.chip}>{sourceLabel(row.source)}</Text>
           {row.status !== 'saved' ? <Text style={[styles.chip, styles.chipWarn]}>{statusLabel(row.status)}</Text> : null}
@@ -178,7 +175,7 @@ function TripRow({ row, onPress }: { row: TripHistoryRow; onPress: () => void })
         <Text style={[styles.scoreValue, row.score === null && styles.scoreMissing]}>{row.score ?? '--'}</Text>
         <Text style={styles.scoreLabel}>score</Text>
       </View>
-      <Text style={styles.arrow}>â†’</Text>
+      <Text style={styles.arrow}>→</Text>
     </Pressable>
   );
 }
@@ -237,5 +234,3 @@ const styles = StyleSheet.create({
   scoreLabel: { fontSize: 12, color: Palette.textSecondary },
   inlineError: { color: Palette.danger, fontSize: 14 },
 });
-
-
