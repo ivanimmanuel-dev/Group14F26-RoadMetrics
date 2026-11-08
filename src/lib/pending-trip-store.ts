@@ -73,7 +73,7 @@ export function createPendingTripStore(
       const itemKey = key(ownerId, entry.trip.id);
       // Persist first, then upload WITHOUT holding the disk queue.
       return run(async () => { await storage.setItem(itemKey, raw); })
-        .then(() => upload(ownerId, entry, raw));
+        .then(async () => { await upload(ownerId, entry, raw); });
     },
     list(ownerId: string): Promise<Trip[]> {
       return run(async () => (await entries(ownerId)).map(entry => entry.trip));
