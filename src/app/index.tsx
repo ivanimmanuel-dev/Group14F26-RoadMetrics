@@ -24,7 +24,7 @@ export default function HomeScreen() {
       profile: getCurrentDriverProfile,
       permission: async () => (await Location.requestForegroundPermissionsAsync()).granted,
       watch: (reading, error) => Location.watchPositionAsync({
-        accuracy: Location.Accuracy.High, timeInterval: 1000, distanceInterval: 5,
+        accuracy: Location.Accuracy.High, timeInterval: 1000, distanceInterval: 0,
       }, reading, error),
       storage: AsyncStorage, save: (trip, owner) => cloudTrips.saveTrip(trip, owner),
       uuid: randomUUID, now: Date.now,
