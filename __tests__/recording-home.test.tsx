@@ -1,12 +1,18 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react-native';
 import * as Location from 'expo-location';
 import HomeScreen from '../src/app/index';
+import { cloudTrips } from '@/storage/cloud-trips';
 
 jest.mock('expo-router', () => ({
   useFocusEffect: (effect: () => void) => require('react').useEffect(effect, [effect]),
 }));
 jest.mock('@/components/screen-safe-area', () => ({ ScreenSafeArea: require('react-native').View }));
-jest.mock('@/components/pending-trip-saves', () => () => null);
+jest.mock('@/components/pending-trip-saves', () => ({ onSynced }: {
+  onSynced: (ids: string[]) => Promise<void>
+}) => {
+  const { Button } = require('react-native');
+  return <Button title="Retry pending saves" onPress={() => onSynced(['trip-id'])} />;
+});
 jest.mock('@/components/selected-driver-card', () => () => null);
 jest.mock('@/lib/auth', () => ({ getCurrentDriverProfile: jest.fn(async () => ({
   id: 'driver', account_id: 'owner', display_name: 'My driver',
@@ -61,4 +67,18 @@ test('watch startup failure is readable and keeps Home inactive', async () => {
   expect(await screen.findByText('GPS unavailable')).toBeTruthy();
   expect(screen.getByText('Start Trip')).toBeEnabled();
   expect(screen.getByText('End Trip')).toBeDisabled();
+});
+
+test('successful pending retry changes Home from Save failed to Trip saved', async () => {
+  watch.mockResolvedValue({ remove: jest.fn() });
+  jest.mocked(cloudTrips.saveTrip).mockRejectedValueOnce(Error('offline'));
+  await render(<HomeScreen />); await screen.findByText('No active trip');
+  await fireEvent.press(screen.getByText('Start Trip'));
+  await screen.findByText('Trip in progress');
+  await fireEvent.press(screen.getByText('End Trip'));
+  await screen.findByText('Save failed');
+  expect(screen.getByText('Start Trip')).toBeDisabled();
+  await fireEvent.press(screen.getByText('Retry pending saves'));
+  expect(await screen.findByText('Trip saved')).toBeTruthy();
+  expect(screen.getByText('Start Trip')).toBeEnabled();
 });

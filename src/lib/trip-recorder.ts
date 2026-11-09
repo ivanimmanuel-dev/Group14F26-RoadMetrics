@@ -24,6 +24,24 @@ const errorText = (error: unknown) => error instanceof Error ? error.message : S
 // Share the disk queue across Home remounts so an older write cannot resurrect an ended session.
 const checkpointWrites = new Map<string, Promise<unknown>>();
 
+export async function clearSavedRecordingCheckpoint(
+  storage: Dependencies['storage'], ownerId: string, trip: Trip,
+) {
+  const itemKey = `roadmetrics:active:v1:${ownerId}:${trip.driverProfileId}`;
+  const next = (checkpointWrites.get(itemKey) ?? Promise.resolve()).catch(() => undefined).then(async () => {
+    const raw = await storage.getItem(itemKey);
+    if (!raw) return;
+    const current = JSON.parse(raw) as Trip;
+    if (current.id === trip.id && current.driverProfileId === trip.driverProfileId
+      && current.endedAt !== null && current.endedAt === trip.endedAt) {
+      await storage.removeItem(itemKey);
+    }
+  });
+  checkpointWrites.set(itemKey, next);
+  try { await next; }
+  finally { if (checkpointWrites.get(itemKey) === next) checkpointWrites.delete(itemKey); }
+}
+
 /** One controller per mounted Home. A generation invalidates every late async callback. */
 export function createTripRecorder(deps: Dependencies) {
   let state: RecorderState = { phase: 'loading', trip: null, driver: '', message: '' };
@@ -196,7 +214,19 @@ export function createTripRecorder(deps: Dependencies) {
     })();
     return ending;
   }
-  return { initialize, start, end, interrupt,
+  async function confirmSaved(tripIds: readonly string[]) {
+    const trip = state.trip, owner = profile, token = generation;
+    if (disposed || !owner || state.phase !== 'save-failed' || !trip?.endedAt
+      || !tripIds.includes(trip.id)) return;
+    const current = await deps.profile();
+    if (disposed || token !== generation || current.id !== owner.id
+      || current.account_id !== owner.account_id) return;
+    await write(null);
+    if (disposed || token !== generation) return;
+    emit({ trip: { ...trip, status: 'saved' }, phase: 'saved',
+      message: 'Trip saved. Open Trips to review it.' });
+  }
+  return { initialize, start, end, interrupt, confirmSaved,
     getSnapshot: () => state,
     subscribe(listener: () => void) { listeners.add(listener); return () => { listeners.delete(listener); }; },
     flush: () => disk,

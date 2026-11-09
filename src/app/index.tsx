@@ -115,7 +115,7 @@ export default function HomeScreen() {
           <Text>Unusable intervals: {quality.gaps.length}</Text>
           <Text>Interruptions: {trip?.interruptions?.length ?? 0}</Text>
         </View>}
-        <PendingTripSaves />
+        <PendingTripSaves onSynced={tripIds => recorder.current?.confirmSaved(tripIds)} />
       </ScrollView>
     </ScreenSafeArea>
   );

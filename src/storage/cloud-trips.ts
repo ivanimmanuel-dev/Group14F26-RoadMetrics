@@ -1,6 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { supabase } from '@/lib/supabase';
 import { createPendingTripStore } from '@/lib/pending-trip-store';
+import { clearSavedRecordingCheckpoint } from '@/lib/trip-recorder';
 import { cloudTrips as remoteTrips } from './cloud-trip-api';
 import type { Trip } from '@/types/trip';
 
@@ -19,6 +20,7 @@ const pending = createPendingTripStore(AsyncStorage, async (owner, trip) => {
     throw new Error('Sign in to the account that owns this pending trip.');
   }
   await remoteTrips.saveTrip(trip);
+  await clearSavedRecordingCheckpoint(AsyncStorage, owner, trip);
 });
 
 export const cloudTrips = {

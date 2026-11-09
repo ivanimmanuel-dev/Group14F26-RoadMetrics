@@ -10,7 +10,7 @@ function errorText(error: unknown): string {
     ? String(error.message) : String(error);
 }
 
-export default function PendingTripSaves({ onSynced }: { onSynced?: () => void }) {
+export default function PendingTripSaves({ onSynced }: { onSynced?: (tripIds: readonly string[]) => void | Promise<void> }) {
   const [trips, setTrips] = useState<Trip[]>([]);
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
@@ -29,12 +29,16 @@ export default function PendingTripSaves({ onSynced }: { onSynced?: () => void }
     setBusy(true);
     setMessage('');
     try {
+      const before = await listPendingTrips();
       const result = await retryPendingTrips();
+      const remaining = await listPendingTrips();
+      const remainingIds = new Set(remaining.map(trip => trip.id));
+      const savedIds = before.filter(trip => !remainingIds.has(trip.id)).map(trip => trip.id);
+      setTrips(remaining);
+      if (savedIds.length) await onSynced?.(savedIds);
       setMessage(result.failed
         ? `${result.failed} trip(s) still pending. Check your connection and retry.`
         : 'Pending trips saved.');
-      setTrips(await listPendingTrips());
-      onSynced?.();
     } catch (error) { setMessage(errorText(error)); }
     finally { setBusy(false); }
   }

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createTripRecorder } from '../src/lib/trip-recorder.ts';
+import { createTripRecorder, clearSavedRecordingCheckpoint } from '../src/lib/trip-recorder.ts';
 import { createPendingTripStore } from '../src/lib/pending-trip-store.ts';
 
 function deferred() { let resolve, reject; const promise = new Promise((a,b) => { resolve=a; reject=b; }); return {promise,resolve,reject}; }
@@ -136,4 +136,76 @@ test('real pending service retry after simulated partial upload stores one trip 
   assert.equal((await reopened.list('owner'))[0].samples.length,2); offline=false;
   assert.deepEqual(await reopened.retry('owner'),{saved:1,failed:0}); await h.recorder.end();
   assert.equal(rows.size,1); assert.equal(rows.get('trip-id').samples.length,2); assert.deepEqual(await reopened.list('owner'),[]);
+});
+
+test('pending retry clears the matching failed checkpoint and enables another trip', async () => {
+  const h = harness(), rows = new Map();
+  let online = false;
+  const pending = createPendingTripStore(h.deps.storage, async (_owner, trip) => {
+    if (!online) throw Error('offline');
+    rows.set(trip.id, structuredClone(trip));
+  });
+  h.deps.save = (trip, owner) => pending.save(owner, trip);
+  await h.recorder.initialize(); await h.recorder.start(); h.read(); h.advance(1000);
+  const failed = await h.recorder.end();
+  assert.equal(h.recorder.getSnapshot().phase, 'save-failed');
+  online = true;
+  const before = await pending.list('owner');
+  assert.deepEqual(await pending.retry('owner'), { saved: 1, failed: 0 });
+  await h.recorder.confirmSaved(before.map(trip => trip.id));
+  assert.equal(h.recorder.getSnapshot().phase, 'saved');
+  assert.equal(h.recorder.getSnapshot().trip.endedAt, failed.endedAt);
+  assert.equal(rows.size, 1); assert.equal(rows.get(failed.id).samples.length, 1);
+  assert.equal(h.disk.size, 0);
+  const reopened = harness({}, h.disk); await reopened.recorder.initialize();
+  assert.equal(reopened.recorder.getSnapshot().phase, 'idle');
+  await h.recorder.start(); assert.equal(h.recorder.getSnapshot().phase, 'recording');
+  h.recorder.dispose(); await h.recorder.flush();
+});
+test('acknowledging another saved trip leaves the failed draft recoverable', async () => {
+  const h = harness({ save: async () => { throw Error('offline'); } });
+  await h.recorder.initialize(); await h.recorder.start(); await h.recorder.end();
+  const checkpoint = [...h.disk.entries()];
+  await h.recorder.confirmSaved(['another-trip']);
+  assert.equal(h.recorder.getSnapshot().phase, 'save-failed');
+  assert.deepEqual([...h.disk.entries()], checkpoint);
+});
+test('a retry acknowledgement cannot clear an active recording', async () => {
+  const h = harness(); await h.recorder.initialize(); await h.recorder.start(); h.read();
+  await h.recorder.flush(); await h.recorder.confirmSaved(['trip-id']);
+  assert.equal(h.recorder.getSnapshot().phase, 'recording');
+  assert.equal(h.recorder.getSnapshot().trip.samples.length, 1);
+  assert.equal(h.removals, 0); h.recorder.dispose(); await h.recorder.flush();
+});
+test('an account switch cannot acknowledge the previous owners checkpoint', async () => {
+  const h = harness({ save: async () => { throw Error('offline'); } });
+  await h.recorder.initialize(); await h.recorder.start(); await h.recorder.end();
+  h.deps.profile = async () => ({ id: 'other-driver', account_id: 'other-owner', display_name: 'Other' });
+  await h.recorder.confirmSaved(['trip-id']);
+  assert.equal(h.recorder.getSnapshot().phase, 'save-failed');
+  assert.equal(h.disk.size, 1);
+});
+
+test('retry from Trips clears the checkpoint before Home mounts again', async () => {
+  const h = harness(); let online = false;
+  const pending = createPendingTripStore(h.deps.storage, async (owner, trip) => {
+    if (!online) throw Error('offline');
+    await clearSavedRecordingCheckpoint(h.deps.storage, owner, trip);
+  });
+  h.deps.save = (trip, owner) => pending.save(owner, trip);
+  await h.recorder.initialize(); await h.recorder.start(); h.read(); await h.recorder.end();
+  h.recorder.dispose(); await h.recorder.flush();
+  online = true; assert.deepEqual(await pending.retry('owner'), { saved: 1, failed: 0 });
+  const reopened = harness({}, h.disk); await reopened.recorder.initialize();
+  assert.equal(reopened.recorder.getSnapshot().phase, 'idle');
+  assert.equal(h.disk.size, 0);
+});
+test('saving an older trip cannot erase another active checkpoint', async () => {
+  const h = harness(); await h.recorder.initialize(); await h.recorder.start();
+  h.read(); await h.recorder.flush();
+  await clearSavedRecordingCheckpoint(h.deps.storage, 'owner', {
+    ...h.recorder.getSnapshot().trip, id: 'older-trip', endedAt: '2026-11-08T12:00:01Z',
+  });
+  assert.equal(h.disk.size, 1);
+  h.recorder.dispose(); await h.recorder.flush();
 });
