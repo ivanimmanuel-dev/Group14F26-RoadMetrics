@@ -92,8 +92,14 @@ and reversed timestamps, gaps, sequence discontinuities, and interruption marker
 
 The 61% figure measures eligible time coverage, not location accuracy. The short indoor trip has time before the first and after the last reading.
 
-## Remaining device checks
+## Pending-save retry regression
 
-For Task #57, reopen a GPS trip after restarting the app and compare its ID, times, reading count and measurements with the original recording. The live tests already verify these fields with controlled observations; the complete comparison for a real phone journey is still outstanding.
+The combined retry flow exposed a stale recorder checkpoint after a successful upload. The fix clears only the matching ended checkpoint in the shared upload path and acknowledges the saved trip on Home. Retrying from Trips therefore also works before Home mounts again.
+
+Latest local checks: 93 Node tests and 22 Jest tests passed, with lint and TypeScript passing. Regression coverage includes successful and partial retries, reopening, unrelated active recordings and account changes. These checks use controlled storage/upload implementations; the earlier 73 live database assertions were not rerun for this local-state change.
+
+## Device verification
+
+Task #57 passed: Ivan confirmed the saved GPS trip retained its displayed times, reading count and maximum speed after closing and reopening the app. Task #57 and story #21 are Done. The earlier live tests checked identity, ordered samples and measurement preservation with controlled observations.
 
 Permission denial/revocation and process termination/recovery are covered by automated tests. They have not been separately confirmed on the phone. Additional device checks should include these cases and an offline save of a GPS trip.

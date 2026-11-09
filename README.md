@@ -1,91 +1,93 @@
 # RoadMetrics
 
-RoadMetrics is a mobile application for recording trips and reviewing driving behaviour. It uses a driver’s existing smartphone to collect journey data, reducing the need for a dedicated vehicle-tracking device.
+RoadMetrics records trips on an Android phone and saves them for reviewing driving behaviour. Built for SENG71000, Fall 2026, by Group 14, Section 2.
 
-The application will let drivers review their routes, driving events, and trip scores. Account holders will manage driver profiles and choose which information to share with authorized viewers.
+## Current features
 
-Developed for **SENG71000 — Systems Analysis and Design**, Fall 2026, by **Group 14, Section 2**.
+- Supabase sign-in, session restoration and initial driver-profile selection.
+- Manual GPS recording with elapsed time, ordered location/speed readings and explicit missing values.
+- Foreground recording with interruption markers, saved checkpoints and Resume/End controls.
+- Cloud trip storage, durable offline drafts and retries that reuse the same trip ID.
+- Trip history and details with duration, maximum speed, source, reading count and collection coverage.
+- Account ownership enforced through database policies.
 
-## Current progress
+Recording pauses when the app moves to the background or leaves Home. Reopening an unfinished recording restores its checkpoint; Resume starts collecting again. A successful pending-save retry clears the matching ended checkpoint and makes Start Trip available again.
 
-The Android prototype includes:
-
-- Start Trip and End Trip controls with active-session status, start/end times, and a duration summary.
-- Local storage for an example trip that remains available after reopening the app.
-- A Trips list ordered newest first, grouped by month, with All trips, Live, and Imported filters.
-- Saved-trip details showing duration, maximum speed in km/h, a start/end timeline, reading count, and collection notices.
-- Loading, empty, missing-data, and failed-retrieval states.
-
-The Home recording controls currently time a session in memory. They are not yet connected to location collection or the saved-trip store. The Trips example provides stored readings for checking statistics and navigation. GPS recording, Supabase authentication and storage, route display, driving-event analysis, scoring, and sharing remain planned work.
+Route maps, profile creation/editing, event detection, scoring, sharing and progress views are planned work. The route message currently describes whether usable coordinate intervals exist; it does not display a map.
 
 ## Technology
 
-| Area | Technology |
-| --- | --- |
-| Mobile application | React Native and Expo |
-| Language | TypeScript |
-| Navigation | Expo Router |
-| Planned backend | Supabase Auth and PostgreSQL |
+React Native, Expo SDK 58, TypeScript and Expo Router provide the Android application. Supabase Auth and PostgreSQL provide authentication and persistent storage. AsyncStorage retains pending saves and active-session checkpoints on the device.
 
-## Run the project
+## Setup
 
-Install Node.js and npm, then clone the repository:
+Install Node.js and npm, then clone and install:
 
 ```bash
 git clone https://github.com/ivanimmanuel-dev/Group14F26-RoadMetrics.git
 cd Group14F26-RoadMetrics
-```
-
-Install the project dependencies:
-
-```bash
 npm ci
 ```
 
-Start the Expo development server:
+Copy `.env.example` to `.env.local` and supply the shared project's URL and publishable key:
+
+```dotenv
+EXPO_PUBLIC_SUPABASE_URL=https://your-project.supabase.co
+EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY=your-publishable-key
+```
+
+The client uses the publishable key, with record access controlled by database policies. Backend secret keys do not belong in these variables.
+
+The shared backend already has the Sprint 1 migrations. For a new Supabase project, apply the SQL files in `supabase/migrations` in filename order before running the app. They create the core tables, ownership policies, atomic save function, example marker and interruption storage. These files are setup migrations, not scripts to rerun on every app launch.
+
+Start Expo:
 
 ```bash
 npm start
 ```
 
-For a browser preview:
+Open the project in Expo Go on an Android phone on the same Wi-Fi network. Sign in with a confirmed test account and continue with its driver profile. Changes to environment variables require restarting Expo.
 
-```bash
-npm run web
-```
+## Try the trip flow
 
-Open the project in Expo Go on an Android phone connected to the same Wi-Fi as the development computer.
+1. On Home, allow location access and select Start Trip.
+2. Select End Trip, wait for saving to finish, then open Trips.
+3. Open the saved journey and check its duration, readings and maximum speed.
+4. Close and reopen the app to retrieve the same trip.
+5. To check offline retry, end a trip without connectivity, reconnect and use Retry pending saves. The same trip is saved once.
 
-To try the Home controls, select **Start Trip**, wait a few seconds, then select **End Trip**. The summary displays the session's start time, end time, and duration.
+Trips can be retained with missing or insufficient GPS readings. Missing speed is shown as unavailable; zero is a valid reading.
 
-To try saved-trip review, open **Trips** and select **Save example trip** if the list is empty. Open **Example trip** to see a duration of **1 min 00 sec** and a maximum speed of **72.0 km/h**. Return to the list to try its filters. Close and reopen the project to confirm the example remains saved.
+## Test data
+
+The existing Save example trip control uses a small calculation fixture: 60 seconds and 72 km/h maximum speed. It stays labelled as example data after saving.
+
+The supplied `Test Trip-2026-09-12.csv` is attached to Azure story #27. Sprint 2 tasks #76-79 will convert and load it through the existing trip contract and save flow for repeatable route and analysis checks. Its 622 rows span 662 seconds, with a maximum speed of 83.7 km/h. CSV data supports testing alongside live GPS recording.
 
 ## Checks
 
 ```bash
-npm run test:statistics
+node --experimental-strip-types --test tests/*.test.mjs
 npm test -- --runInBand
 npm run lint
 npx tsc --noEmit
 ```
 
-The statistics and storage checks cover timestamp validation, speed-unit conversion, missing and zero readings, saved-trip retrieval, and storage failures. The Jest tests cover trip formatting, history ordering, filters, and collection notices.
+Node tests cover recording, quality, statistics, storage, retries and checkpoint recovery. Jest tests cover Home controls, pending-save messages, formatting and navigation helpers. Latest local verification: 93 Node tests and 22 Jest tests passed, with lint and TypeScript passing.
 
-## Development plan
+## Sprint plan
 
-1. **Recording and storage:** collect timestamped phone readings, save completed trips, and display history and basic statistics.
-2. **Driving analysis:** display recorded routes, detect driving events, and explain trip scores.
-3. **Sharing and progress:** implement viewer permissions, progress comparisons, trip deletion, and interruption recovery.
+- Sprint 1: authentication, recording, storage, history and statistics.
+- Sprint 2: driver profiles, CSV test data, route maps, events and score analysis.
+- Sprint 3: sharing, progress, deletion, operations and remaining recovery validation.
 
-The supplied trip CSV will support development checks alongside readings collected from a phone.
+Azure Boards tracks stories, assigned tasks, estimates and review/testing states. Start new feature work from current main and link its commits and pull requests to the relevant work items.
 
 ## Team responsibilities
 
 | Member | Responsibilities |
 | --- | --- |
-| Ivan Immanuel Shaji | Trip statistics, event detection, scoring, and application integration. |
-| Rabeh Rabih | Supabase authentication, database relationships, persistent storage, ownership, and sharing permissions. |
-| Leslie Dountio Lontsi | Manual trip recording, location permissions, timestamped readings, and interruption handling. |
-| Navkirat Kaur | Mobile screens, navigation, route display, and interfaces for reviewing and sharing results. |
-
-Each member will implement and test their assigned features. Integration and review will be shared across the team, with development work tracked in Azure Boards.
+| Ivan Immanuel Shaji | Statistics, event detection, scoring and integration. |
+| Rabeh Rabih | Authentication, profiles, database storage and permissions. |
+| Leslie Dountio Lontsi | Recording, CSV test data and validation. |
+| Navkirat Kaur | Mobile screens, navigation, route maps and analysis views. |
