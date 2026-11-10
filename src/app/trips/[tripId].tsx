@@ -87,6 +87,7 @@ function TripDetails({ result }: { result: Result }) {
   return (
     <>
       {isExample ? <Text accessibilityRole="header" style={styles.section}>Example trip</Text> : null}
+      {isExample && trip.source === 'csv' ? <Text style={styles.body}>Imported test data</Text> : null}
       <View style={styles.headerRow}>
         <Text style={styles.date}>
           {trip.startedAt ? `${formatLongDate(trip.startedAt)} · ${formatTime(trip.startedAt)}` : 'Date unavailable'}
@@ -185,4 +186,3 @@ const styles = StyleSheet.create({
   },
   disabledButtonText: { fontSize: 16, fontWeight: '600', color: Palette.textSecondary },
 });
-

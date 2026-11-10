@@ -1,4 +1,5 @@
 import PendingTripSaves from '@/components/pending-trip-saves';
+import DevelopmentCsvImport from '@/components/development-csv-import';
 import { Image } from 'expo-image';
 import { randomUUID } from 'expo-crypto';
 import { router, useFocusEffect } from 'expo-router';
@@ -93,6 +94,7 @@ export default function TripsScreen() {
         <Text accessibilityRole="header" style={styles.title}>Your trips</Text>
         <Text style={styles.subtitle}>Every drive in one place.</Text>
         <PendingTripSaves onSynced={() => { void load(); }} />
+        <DevelopmentCsvImport onImported={async () => { await load(); }} />
 
         <View accessibilityRole="tablist" style={styles.filters}>
           {FILTERS.map(item => {
@@ -167,6 +169,7 @@ function TripRow({ row, onPress }: { row: TripHistoryRow; onPress: () => void })
         <Text style={styles.rowMeta}>{formatShortDate(row.startedAt)} · {formatDuration(row.durationSeconds)}</Text>
         <View style={styles.chips}>
           <Text style={styles.chip}>{sourceLabel(row.source)}</Text>
+          {row.isExample && row.source === 'csv' ? <Text style={styles.chip}>Imported test data</Text> : null}
           {row.status !== 'saved' ? <Text style={[styles.chip, styles.chipWarn]}>{statusLabel(row.status)}</Text> : null}
           <Text style={styles.chip}>{analysis}</Text>
         </View>
