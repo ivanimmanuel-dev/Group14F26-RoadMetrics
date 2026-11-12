@@ -10,7 +10,7 @@ const CIRCUMFERENCE = 2 * Math.PI * RADIUS;
 
 export default function ScoreRing({ score, maximum }: { score: number | null; maximum: number }) {
   const fraction = score === null ? 0 : Math.max(0, Math.min(1, score / maximum));
-  const label = score === null ? 'Trip score unavailable' : `Trip score ${score} out of ${maximum}`;
+  const label = score === null ? 'Trip score unavailable' : `Trip score preview ${score} out of ${maximum}`;
 
   return (
     <View accessible accessibilityLabel={label} style={styles.ring}>

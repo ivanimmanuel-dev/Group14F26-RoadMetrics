@@ -81,9 +81,12 @@ function Analysis({ view }: { view: TripAnalysisView }) {
 
   return (
     <>
-      <Text style={styles.date}>
-        {trip.startedAt ? `${formatLongDate(trip.startedAt)} · ${heading}` : heading}
-      </Text>
+      <View style={styles.headerRow}>
+        <Text style={styles.date}>
+          {trip.startedAt ? `${formatLongDate(trip.startedAt)} · ${heading}` : heading}
+        </Text>
+        <Text style={styles.badge}>Preview</Text>
+      </View>
 
       <ScoreRing score={analysis.score} maximum={analysis.policy.maximumScore} />
       <Text style={styles.summary}>
@@ -117,7 +120,9 @@ function Analysis({ view }: { view: TripAnalysisView }) {
         </View>
       )}
 
-      <Text style={styles.rules}>Scored with rules {analysis.policy.version}</Text>
+      <Text style={styles.rules}>
+        Preview: calculated when this screen opened, not a saved result. Rules {analysis.policy.version}.
+      </Text>
     </>
   );
 }
@@ -125,7 +130,18 @@ function Analysis({ view }: { view: TripAnalysisView }) {
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: Palette.background },
   content: { padding: 16, gap: 12 },
-  date: { fontSize: 14, color: Palette.textSecondary },
+  headerRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+  date: { flex: 1, fontSize: 14, color: Palette.textSecondary },
+  badge: {
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: Radius.pill,
+    overflow: 'hidden',
+    backgroundColor: Palette.amberSoft,
+    color: Palette.amber,
+    fontSize: 13,
+    fontWeight: '600',
+  },
   summary: { fontSize: 14, color: Palette.textSecondary, textAlign: 'center' },
   section: { fontSize: 18, fontWeight: '700', color: Palette.text, marginTop: 8 },
   row: {
