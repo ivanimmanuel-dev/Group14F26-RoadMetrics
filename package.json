@@ -51,6 +51,7 @@
     "web": "expo start --web",
     "lint": "expo lint",
     "test:recording": "node --experimental-strip-types --test tests/trip-recorder.test.mjs tests/trip-quality.test.mjs tests/pending-trip-store.test.mjs",
+    "test:analysis": "node --experimental-strip-types --test tests/driving-analysis.test.mjs tests/saved-trip-analysis.test.mjs",
     "test:statistics": "node --experimental-strip-types --test tests/trip-statistics.test.mjs tests/local-trip-store.test.mjs",
     "test": "jest"
   },
