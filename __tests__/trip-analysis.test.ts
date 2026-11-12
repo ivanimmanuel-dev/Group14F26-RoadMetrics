@@ -85,7 +85,10 @@ describe('analysis formatting', () => {
   });
 
   it('formats coverage and deductions', () => {
-    expect(formatCoverage(0.956)).toBe('96% coverage');
+    expect(formatCoverage(0.956)).toBe('95% coverage');
+    expect(formatCoverage(0.696)).toBe('69% coverage');
+    expect(formatCoverage(0.7)).toBe('70% coverage');
+    expect(formatCoverage(1)).toBe('100% coverage');
     expect(formatCoverage(null)).toBe('Coverage unavailable');
     expect(formatDeduction(0)).toBe('0');
     expect(formatDeduction(7)).toBe('-7');

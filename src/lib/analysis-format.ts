@@ -11,7 +11,8 @@ export function eventCountLabel(count: number): string {
 }
 
 export function formatCoverage(coverage: number | null): string {
-  return coverage === null ? 'Coverage unavailable' : `${Math.round(coverage * 100)}% coverage`;
+  // Rounded down, so a value just under the scoring minimum is never shown as meeting it.
+  return coverage === null ? 'Coverage unavailable' : `${Math.floor(coverage * 100 + 1e-9)}% coverage`;
 }
 
 export function totalDeducted(deductions: readonly ScoreDeduction[]): number {
