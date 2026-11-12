@@ -76,4 +76,14 @@ describe('buildTripRoute', () => {
       sample(2, 1, { latitude: null, longitude: null }),
     ])).points).toEqual([]);
   });
+
+  it('counts the readings that have a location', () => {
+    expect(buildTripRoute(trip([])).locatedReadings).toBe(0);
+    expect(buildTripRoute(trip([sample(1, 0)])).locatedReadings).toBe(1);
+    expect(buildTripRoute(trip([
+      sample(1, 0, { latitude: null, longitude: null }),
+      sample(2, 1),
+      sample(3, 2, { latitude: null, longitude: null }),
+    ])).locatedReadings).toBe(1);
+  });
 });

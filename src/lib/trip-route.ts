@@ -6,6 +6,7 @@ export type RoutePoint = { latitude: number; longitude: number };
 export type TripRoute = {
   segments: RoutePoint[][];
   points: RoutePoint[];
+  locatedReadings: number;
 };
 
 function toPoint(sample: TripSample): RoutePoint {
@@ -33,5 +34,7 @@ export function buildTripRoute(trip: Trip): TripRoute {
   });
   closeSegment();
 
-  return { segments, points: segments.flat() };
+  const locatedReadings = samples.filter(sample => !sample.qualityFlags.includes('invalid-coordinates')).length;
+
+  return { segments, points: segments.flat(), locatedReadings };
 }
