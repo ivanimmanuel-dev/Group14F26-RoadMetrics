@@ -69,6 +69,28 @@ test('mixed speed units qualify at the same acceleration boundary', () => {
   assert.equal(result[0].intervals.length, 3);
 });
 
+test('kilometres per hour meet the inclusive acceleration and braking cutoffs', () => {
+  const acceleration = trip([0.3, 11.1, 21.9]);
+  const braking = trip([21.9, 11.1, 0.3]);
+  for (const input of [acceleration, braking]) {
+    for (const sample of input.samples) sample.speedUnit = 'km/h';
+  }
+
+  assert.deepEqual(events(acceleration).map(event => event.kind), ['acceleration']);
+  assert.deepEqual(events(braking).map(event => event.kind), ['braking']);
+});
+
+test('kilometres per hour just below the acceleration and braking cutoffs stay out', () => {
+  const acceleration = trip([0.3, 11.099999, 21.899998]);
+  const braking = trip([21.899998, 11.099999, 0.3]);
+  for (const input of [acceleration, braking]) {
+    for (const sample of input.samples) sample.speedUnit = 'km/h';
+  }
+
+  assert.deepEqual(events(acceleration), []);
+  assert.deepEqual(events(braking), []);
+});
+
 test('gaps, interruptions, non-positive elapsed time and unavailable speed split episodes', () => {
   const gap = trip([0, 3, 6, 0, 3, 6], [0, 1, 2, 13, 14, 15]);
   assert.deepEqual(events(gap).map(event => event.startedAt), [at(0), at(13)]);

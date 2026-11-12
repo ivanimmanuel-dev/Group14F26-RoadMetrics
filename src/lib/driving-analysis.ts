@@ -17,6 +17,9 @@ export const PROTOTYPE_ANALYSIS_POLICY = {
   pointsPerEvent: { acceleration: 5, braking: 7, 'speed-threshold': 4 },
 } as const satisfies AnalysisPolicy;
 
+// Speed conversion can put an exact cutoff slightly on the wrong side.
+const accelerationToleranceMps2 = 1e-9;
+
 const eventKinds: readonly DrivingEventKind[] = ['acceleration', 'braking', 'speed-threshold'];
 type TripQuality = ReturnType<typeof validateTripQuality>;
 
@@ -66,8 +69,8 @@ export function detectDrivingEvents(
     const peakSpeedKmh = Math.max(startSpeedMps, endSpeedMps) * 3.6;
     const exceedsSpeedThreshold = Math.min(startSpeedMps, endSpeedMps) > policy.speedThresholdKmh / 3.6;
     const qualifies = {
-      acceleration: Number.isFinite(acceleration) && acceleration >= thresholds.acceleration,
-      braking: Number.isFinite(acceleration) && acceleration <= thresholds.braking,
+      acceleration: Number.isFinite(acceleration) && acceleration >= thresholds.acceleration - accelerationToleranceMps2,
+      braking: Number.isFinite(acceleration) && acceleration <= thresholds.braking + accelerationToleranceMps2,
       'speed-threshold': Number.isFinite(peakSpeedKmh) && exceedsSpeedThreshold,
     };
     for (const kind of eventKinds) {
