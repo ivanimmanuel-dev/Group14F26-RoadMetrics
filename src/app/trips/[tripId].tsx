@@ -1,4 +1,4 @@
-import { useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
@@ -131,9 +131,15 @@ function TripDetails({ result }: { result: Result }) {
 
       <Text accessibilityRole="header" style={styles.section}>Driving analysis</Text>
       <View style={styles.card}>
-        <Text style={styles.body}>Driving analysis is not available for this trip yet, so it has no score.</Text>
-        <Pressable accessibilityRole="button" accessibilityState={{ disabled: true }} disabled style={styles.disabledButton}>
-          <Text style={styles.disabledButtonText}>View driving analysis</Text>
+        <Text style={styles.body}>See how the score for this trip was calculated and which events shaped it.</Text>
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => router.push({
+            pathname: '/trips/analysis/[tripId]',
+            params: { tripId: trip.id, driverProfileId: trip.driverProfileId },
+          })}
+          style={styles.analysisButton}>
+          <Text style={styles.analysisButtonText}>View driving analysis</Text>
         </Pressable>
       </View>
     </>
@@ -181,13 +187,13 @@ const styles = StyleSheet.create({
   notice: { backgroundColor: Palette.amberSoft, borderRadius: Radius.card, padding: 16, gap: 4 },
   noticeTitle: { fontSize: 15, fontWeight: '700', color: Palette.amber },
   noticeBody: { fontSize: 14, lineHeight: 20, color: Palette.amber },
-  disabledButton: {
+  analysisButton: {
     minHeight: 48,
     borderRadius: Radius.control,
-    backgroundColor: Palette.border,
+    backgroundColor: Palette.navy,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  disabledButtonText: { fontSize: 16, fontWeight: '600', color: Palette.textSecondary },
+  analysisButtonText: { fontSize: 16, fontWeight: '600', color: Palette.navyText },
 });
 
