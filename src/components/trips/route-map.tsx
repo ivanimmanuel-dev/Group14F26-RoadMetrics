@@ -50,13 +50,11 @@ function RouteMapView({ route }: { route: TripRoute }) {
   const end = route.points[route.points.length - 1];
 
   return (
-    <View
-      accessibilityLabel="Map of the recorded route"
-      style={styles.card}
-      onLayout={event => setSized(event.nativeEvent.layout.width > 0 && event.nativeEvent.layout.height > 0)}>
+    <View accessibilityLabel="Map of the recorded route" style={styles.card}>
       <MapView
         ref={mapRef}
         style={styles.map}
+        onLayout={event => setSized(event.nativeEvent.layout.width > 0 && event.nativeEvent.layout.height > 0)}
         scrollEnabled={false}
         zoomEnabled={false}
         rotateEnabled={false}
