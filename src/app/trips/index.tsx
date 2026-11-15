@@ -1,5 +1,6 @@
 import PendingTripSaves from '@/components/pending-trip-saves';
 import DevelopmentCsvImport from '@/components/development-csv-import';
+import { useSelectedDriverProfile } from '@/components/driver-profile-context';
 import { Image } from 'expo-image';
 import { randomUUID } from 'expo-crypto';
 import { router, useFocusEffect } from 'expo-router';
@@ -19,7 +20,7 @@ import {
   type TripHistoryRow,
 } from '@/lib/trip-history';
 import { cloudTrips } from '@/storage/cloud-trips';
-import { getCurrentDriverProfile } from '@/lib/auth';
+import type { DriverProfile } from '@/lib/auth';
 
 const FILTERS: { value: TripHistoryFilter; label: string }[] = [
   { value: 'all', label: 'All trips' },
@@ -33,7 +34,12 @@ type HistoryState =
   | { kind: 'ready'; rows: TripHistoryRow[] };
 
 export default function TripsScreen() {
-  const [driverProfileId, setDriverProfileId] = useState('');
+  const profile = useSelectedDriverProfile();
+  return <SelectedDriverTrips key={`${profile.account_id}:${profile.id}`} profile={profile} />;
+}
+
+function SelectedDriverTrips({ profile }: { profile: DriverProfile }) {
+  const driverProfileId = profile.id;
   const [state, setState] = useState<HistoryState>({ kind: 'loading' });
   const [filter, setFilter] = useState<TripHistoryFilter>('all');
   const [refreshing, setRefreshing] = useState(false);
@@ -41,15 +47,14 @@ export default function TripsScreen() {
   const [saveFailed, setSaveFailed] = useState(false);
 
   // Every load replaces the list, so a trip can never show up twice after a refresh.
-  const load = useCallback(async () => {
+  const load = useCallback(async (propagateError = false) => {
     try {
-      const profile = await getCurrentDriverProfile();
-      setDriverProfileId(profile.id);
       setState({ kind: 'ready', rows: await loadTripHistory(cloudTrips.listTrips, profile.id) });
-    } catch {
+    } catch (error) {
       setState({ kind: 'error' });
+      if (propagateError) throw error;
     }
-  }, []);
+  }, [profile.id]);
 
   useFocusEffect(useCallback(() => {
     void load();
@@ -70,8 +75,7 @@ export default function TripsScreen() {
     setSaving(true);
     setSaveFailed(false);
     try {
-      const profile = await getCurrentDriverProfile();
-      await cloudTrips.saveTrip({ ...statisticsExampleTrip, id: randomUUID(), driverProfileId: profile.id });
+      await cloudTrips.saveTrip({ ...statisticsExampleTrip, id: randomUUID(), driverProfileId: profile.id }, profile.account_id);
       await load();
     } catch {
       setSaveFailed(true);
@@ -94,7 +98,10 @@ export default function TripsScreen() {
         <Text accessibilityRole="header" style={styles.title}>Your trips</Text>
         <Text style={styles.subtitle}>Every drive in one place.</Text>
         <PendingTripSaves onSynced={() => { void load(); }} />
-        <DevelopmentCsvImport onImported={async () => { await load(); }} />
+        <DevelopmentCsvImport onImported={async trip => {
+          if (trip.driverProfileId !== profile.id) throw Error('The selected driver changed.');
+          await load(true);
+        }} />
 
         <View accessibilityRole="tablist" style={styles.filters}>
           {FILTERS.map(item => {
