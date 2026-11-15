@@ -11,6 +11,16 @@ function speed(sample: TripSample) {
   return sample.speed !== null && Number.isFinite(sample.speed) && sample.speed >= 0
     && (sample.speedUnit === 'm/s' || sample.speedUnit === 'km/h');
 }
+function coveredDuration(ranges: [number, number][]) {
+  let seconds = 0;
+  let coveredUntil = -Infinity;
+  for (const [left, right] of ranges.sort((a, b) => a[0] - b[0])) {
+    seconds += Math.max(0, right - Math.max(left, coveredUntil)) / 1000;
+    coveredUntil = Math.max(coveredUntil, right);
+  }
+  return seconds;
+}
+
 export function validateTripQuality(trip: Trip) {
   const samples = trip.samples.map(sample => {
     const flags = new Set(sample.qualityFlags);
@@ -21,8 +31,8 @@ export function validateTripQuality(trip: Trip) {
   });
   const intervals: { fromSequence: number; toSequence: number; seconds: number | null;
     routeEligible: boolean; accelerationEligible: boolean; reasons: string[] }[] = [];
-  let coveredSeconds = 0;
   const coverageRanges: [number, number][] = [];
+  const speedRanges: [number, number][] = [];
   const start = time(trip.startedAt), end = time(trip.endedAt);
   for (let i = 1; i < samples.length; i++) {
     const a = samples[i - 1], b = samples[i];
@@ -41,17 +51,20 @@ export function validateTripQuality(trip: Trip) {
     if (!speed(a) || !speed(b)) reasons.push('unavailable-speed');
     if (routeEligible && Number.isFinite(start) && Number.isFinite(end)) {
       const left = Math.max(from, start), right = Math.min(to, end);
-      if (right > left) coverageRanges.push([left, right]);
+      if (right > left) {
+        coverageRanges.push([left, right]);
+        if (accelerationEligible) speedRanges.push([left, right]);
+      }
     }
     intervals.push({ fromSequence: a.sequence, toSequence: b.sequence,
       seconds: Number.isFinite(seconds) ? seconds : null, routeEligible, accelerationEligible, reasons });
   }
-  let coveredUntil = -Infinity;
-  for (const [left, right] of coverageRanges.sort((a, b) => a[0] - b[0])) {
-    coveredSeconds += Math.max(0, right - Math.max(left, coveredUntil)) / 1000;
-    coveredUntil = Math.max(coveredUntil, right);
-  }
+  const coveredSeconds = coveredDuration(coverageRanges);
+  const speedCoveredSeconds = coveredDuration(speedRanges);
   const durationSeconds = (end - start) / 1000;
-  return { samples, intervals, gaps: intervals.filter(interval => !interval.routeEligible),
-    coveredSeconds, coverage: durationSeconds > 0 ? Math.min(1, coveredSeconds / durationSeconds) : null };
+  const coverage = (seconds: number) => durationSeconds > 0 ? Math.min(1, seconds / durationSeconds) : null;
+  return {
+    samples, intervals, gaps: intervals.filter(interval => !interval.routeEligible),
+    coveredSeconds, coverage: coverage(coveredSeconds), speedCoverage: coverage(speedCoveredSeconds),
+  };
 }
