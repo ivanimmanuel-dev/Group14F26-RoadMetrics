@@ -4,6 +4,7 @@ import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-n
 
 import { ScreenSafeArea } from '@/components/screen-safe-area';
 import RouteMap from '@/components/trips/route-map';
+import { TripAnalysisStatus } from '@/components/trips/trip-analysis-status';
 import { LoadingMessage, StateMessage } from '@/components/trips/state-message';
 import { Palette, Radius } from '@/constants/palette';
 import { statisticsExampleTrip } from '@/fixtures/trips';
@@ -131,6 +132,7 @@ function TripDetails({ result }: { result: Result }) {
       ))}
 
       <Text accessibilityRole="header" style={styles.section}>Driving analysis</Text>
+      <TripAnalysisStatus profileId={trip.driverProfileId} tripId={trip.id} />
       <View style={styles.card}>
         <Text style={styles.body}>See how the score for this trip was calculated and which events shaped it.</Text>
         <Pressable
