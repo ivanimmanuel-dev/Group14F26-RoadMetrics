@@ -23,6 +23,12 @@ export type RecorderState = {
 const errorText = (error: unknown) => error instanceof Error ? error.message : String(error);
 // Share the disk queue across Home remounts so an older write cannot resurrect an ended session.
 const checkpointWrites = new Map<string, Promise<unknown>>();
+const preparingRecorders = new Set<symbol>();
+const profileLocks = new Map<string, boolean>();
+
+export function isProfileRecording(ownerId: string, profileId: string) {
+  return preparingRecorders.size > 0 || profileLocks.get(`${ownerId}:${profileId}`) === true;
+}
 
 export async function clearSavedRecordingCheckpoint(
   storage: Dependencies['storage'], ownerId: string, trip: Trip,
@@ -44,6 +50,8 @@ export async function clearSavedRecordingCheckpoint(
 
 /** One controller per mounted Home. A generation invalidates every late async callback. */
 export function createTripRecorder(deps: Dependencies) {
+  const recorderToken = Symbol();
+  preparingRecorders.add(recorderToken);
   let state: RecorderState = { phase: 'loading', trip: null, driver: '', message: '' };
   let profile: Profile | null = null;
   let subscription: Subscription | null = null;
@@ -55,6 +63,12 @@ export function createTripRecorder(deps: Dependencies) {
   const key = () => `roadmetrics:active:v1:${profile!.account_id}:${profile!.id}`;
   function emit(update: Partial<RecorderState>) {
     state = { ...state, ...update };
+    if (profile) {
+      preparingRecorders.delete(recorderToken);
+      profileLocks.set(`${profile.account_id}:${profile.id}`,
+        ['loading', 'starting', 'saving', 'save-failed'].includes(state.phase)
+        || !!state.trip && state.trip.endedAt === null);
+    }
     if (!disposed) for (const listener of listeners) listener();
   }
   function stop() { const current = subscription; subscription = null; current?.remove(); }
@@ -230,6 +244,6 @@ export function createTripRecorder(deps: Dependencies) {
     getSnapshot: () => state,
     subscribe(listener: () => void) { listeners.add(listener); return () => { listeners.delete(listener); }; },
     flush: () => disk,
-    dispose() { interrupt('Recording screen closed'); disposed = true; listeners.clear(); },
+    dispose() { interrupt('Recording screen closed'); preparingRecorders.delete(recorderToken); disposed = true; listeners.clear(); },
   };
 }

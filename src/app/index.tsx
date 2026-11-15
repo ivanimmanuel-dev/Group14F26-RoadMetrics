@@ -1,5 +1,6 @@
 import PendingTripSaves from '@/components/pending-trip-saves';
 import SelectedDriverCard from '@/components/selected-driver-card';
+import { useOptionalDriverProfile } from '@/components/driver-profile-context';
 import { ScreenSafeArea } from '@/components/screen-safe-area';
 import { getCurrentDriverProfile } from '@/lib/auth';
 import { createTripRecorder, type RecorderState } from '@/lib/trip-recorder';
@@ -13,6 +14,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 export default function HomeScreen() {
+  const selectedProfile = useOptionalDriverProfile();
   const recorder = useRef<ReturnType<typeof createTripRecorder> | null>(null);
   const [state, setState] = useState<RecorderState>({
     phase: 'loading', trip: null, driver: '', message: '',
@@ -21,7 +23,11 @@ export default function HomeScreen() {
 
   useFocusEffect(useCallback(() => {
     const current = createTripRecorder({
-      profile: getCurrentDriverProfile,
+      profile: async () => {
+        const current = await getCurrentDriverProfile();
+        if (selectedProfile && current.id !== selectedProfile.id) throw new Error('The selected driver changed. Reopen Home.');
+        return current;
+      },
       permission: async () => (await Location.requestForegroundPermissionsAsync()).granted,
       watch: (reading, error) => Location.watchPositionAsync({
         accuracy: Location.Accuracy.High, timeInterval: 1000, distanceInterval: 0,
@@ -58,7 +64,7 @@ export default function HomeScreen() {
       appState.remove();
       current.dispose();
     };
-  }, []));
+  }, [selectedProfile]));
 
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 1000);
