@@ -1,8 +1,8 @@
-# CSV quality verification — task 79
+# CSV quality verification - task 79
 
 ## Review status
 
-Policy review #78 is Done. PR #13 now bundles a synthetic fixture because clearance for the original observed route and timestamps is unconfirmed. PR #14 fixes selected-profile history refresh and propagates refresh errors. This draft includes those parent changes, but they still need review and merge.
+Policy review #78 is Done. PR #13 now bundles a synthetic fixture because clearance for the original observed route and timestamps is unconfirmed. PR #14 fixes selected-profile history refresh and propagates refresh errors. Both parent PRs are now merged into main. This PR targets main and contains only the quality regression suite and this acceptance record.
 
 The automated baseline below is for the synthetic app fixture. It is not evidence that the original Azure attachment has been imported into a phone or saved/reopened in the live backend. Do not mark task #79 Done based on matching synthetic statistics.
 
@@ -16,7 +16,7 @@ Run node --experimental-strip-types --test tests/*.test.mjs. UI tests in trips-c
 
 ## Pending Android acceptance (review request)
 
-After parent PRs merge, use a development build and an owned test profile. These items are not yet verified on a phone:
+Use the merged main development build and an owned test profile. These items are not yet verified on a phone:
 
 - [ ] Select a profile different from the account default; import the synthetic fixture from Trips.
 - [ ] Confirm the same selected profile receives the trip and displays its history.
@@ -28,3 +28,7 @@ After parent PRs merge, use a development build and an owned test profile. These
 Record Android model, build/commit, tester, date and observed results before accepting this checklist. iPhone verification may be recorded separately; it does not replace the requested Android check.
 
 For the original supplied CSV, first obtain explicit data-owner clearance for the intended local/device/backend processing. Keep its source attachment in Azure. A separate authorized local converter/import workflow must preserve its original rows and verify the original statistics after live save/reopen. The bundled synthetic fixture alone cannot satisfy that original-file acceptance requirement.
+
+## Readiness update - November 15, 2026
+
+PRs #13 and #14 are merged. The focused converter/loader/quality suite passes 34 tests against merged main. Android observations above remain unchecked. Only an iPhone is currently available to this tester; iPhone results may be recorded as additional evidence, but Android completion or reviewer acceptance of an alternative must be explicit. Task #79 is not declared complete, and no reviewer approval or device result is inferred.
