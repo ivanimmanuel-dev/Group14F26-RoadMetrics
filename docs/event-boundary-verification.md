@@ -9,8 +9,8 @@ Known synthetic sequences establish expected counts independently of the supplie
 
 ## Supplied CSV check
 
-Run `node --experimental-strip-types scripts/verify-csv-events.mjs` after the separate fixture PR merges. Before that, pass the absolute path to `src/fixtures/csv-test-trip.ts` in the fixture review checkout as the first argument. The script reads that module; it does not copy, alter or upload its raw GPS data.
+Run `node --experimental-strip-types scripts/verify-csv-events.mjs`. The fixture and quality PRs have merged; the default module now contains the generated synthetic trip. The original professor-provided route remains in Azure and is not bundled. The script does not alter or upload data.
 
 The supplied 622-reading trip produces zero acceleration episodes, zero braking episodes and one configured-speed episode, spanning source sequences 175–186 inclusive (11 adjacent intervals), with peak 83.7 km/h. The script pins this baseline, checks every supporting interval is eligible, repeats detection and checks the normalized input is unchanged. This is a demonstration speed threshold, not a road's posted speed limit or a safety judgement.
 
-This CSV check was run locally against the fixture review checkout and the current merged detector. Fixture/loader/quality PRs remain unmerged, and task 79 still needs final acceptance. Task 82 therefore stays open pending that prerequisite and review. These checks do not claim live phone or database verification, score acceptance (task 85), or cross-account storage validation (task 89).
+The 32 boundary checks and CSV command were rerun against current main and its merged synthetic fixture on November 15, 2026. This PR is ready for review. Task 79 still has board acceptance to reconcile; these checks establish the synthetic regression baseline rather than original-file distribution clearance. They do not claim live phone/database verification or cross-account storage validation (task 89).
