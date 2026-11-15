@@ -1,0 +1,3 @@
+# The fixture checksum covers exact source bytes, including CRLF, on every OS.
+src/fixtures/csv/*.csv -text
+src/fixtures/csv-test-trip-data.ts text eol=lf
