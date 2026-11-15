@@ -9,6 +9,7 @@ export interface TripHistoryRow {
   durationSeconds: number | null;
   source: TripSource;
   status: TripStatus;
+  isExample?: boolean;
   // Saved trips have no analysis yet, so this stays null.
   score: number | null;
 }
@@ -43,6 +44,7 @@ export function buildTripHistory(trips: readonly Trip[]): TripHistoryRow[] {
     durationSeconds: calculateTripStatistics(trip).durationSeconds,
     source: trip.source,
     status: trip.status,
+    isExample: trip.isExample === true,
     score: null,
   }));
   return rows.sort((a, b) => startTime(b) - startTime(a));
