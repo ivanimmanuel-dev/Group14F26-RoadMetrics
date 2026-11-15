@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { startSavedTripAnalysis } from '../src/storage/saved-trip-analysis.ts';
+import { createSavedTripAnalysisQueue, startSavedTripAnalysis } from '../src/storage/saved-trip-analysis.ts';
 
 const trip = {
   id: 'trip', driverProfileId: 'driver', source: 'gps', status: 'saved',
@@ -61,4 +61,37 @@ test('a different profile or unsaved trip cannot reach replacement', async () =>
     assert.equal(result.status, 'failed');
     assert.equal(saves, 0);
   }
+});
+
+test('a failed queued attempt does not block a newer save for the same trip', async () => {
+  let rejectFirst, startFirst;
+  const firstStarted = new Promise(resolve => { startFirst = resolve; });
+  const stored = new Map();
+  let writes = 0;
+  const queue = createSavedTripAnalysisQueue({
+    async getTrip() { return trip; },
+    async replaceAnalysis(analysis) {
+      writes++;
+      if (writes === 1) {
+        startFirst();
+        await new Promise((_, reject) => { rejectFirst = reject; });
+      }
+      stored.set(analysis.tripId, analysis);
+    },
+  });
+
+  const first = queue.enqueue('driver', 'trip');
+  await firstStarted;
+  const second = queue.enqueue('driver', 'trip');
+  assert.equal(queue.getPending('driver', 'trip'), second);
+  assert.equal(queue.getPending('other-driver', 'trip'), undefined);
+  assert.equal(writes, 1);
+
+  rejectFirst(new Error('Save unavailable'));
+  assert.equal((await first).status, 'failed');
+  const result = await second;
+  assert.equal(result.status, 'insufficient-data');
+  assert.equal(stored.size, 1);
+  assert.deepEqual(stored.get('trip'), result);
+  assert.equal(queue.getPending('driver', 'trip'), undefined);
 });

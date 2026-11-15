@@ -6,6 +6,7 @@ import {
   insufficientDataMessage,
   totalDeducted,
 } from '@/lib/analysis-format';
+import { analyzeTrip, PROTOTYPE_ANALYSIS_POLICY } from '@/lib/driving-analysis';
 import { SavedTripNotFoundError } from '@/lib/local-trip-store';
 import { loadTripAnalysis } from '@/lib/trip-analysis';
 import type { Trip, TripSample } from '@/types/trip';
@@ -40,39 +41,51 @@ function trip(speeds: number[]): Trip {
 const steady = (count: number) => Array.from({ length: count }, () => 10);
 
 describe('loadTripAnalysis', () => {
-  it('gives a full score to a steady trip', async () => {
-    const { analysis } = await loadTripAnalysis(async () => trip(steady(70)), 'profile-1', 'trip-1');
+  it('shows the stored score and policy, even when the current readings would score differently', async () => {
+    const input = trip(steady(70));
+    const stored = {
+      ...analyzeTrip(input),
+      status: 'complete' as const,
+      score: 91,
+      policy: { ...PROTOTYPE_ANALYSIS_POLICY, version: 'previous-rules' },
+      deductions: [{ kind: 'braking' as const, eventCount: 1, pointsPerEvent: 9, deductedPoints: 9 }],
+    };
+    const getAnalysis = jest.fn(async () => stored);
 
-    expect(analysis.status).toBe('complete');
-    expect(analysis.score).toBe(100);
-    expect(analysis.events).toHaveLength(0);
+    await expect(loadTripAnalysis(async () => input, getAnalysis, 'profile-1', 'trip-1'))
+      .resolves.toEqual({ trip: input, analysis: stored });
+    expect(getAnalysis).toHaveBeenCalledWith('profile-1', 'trip-1');
   });
 
-  it('deducts points for a hard acceleration', async () => {
-    const speeds = [...steady(30), 14, 18, 22, ...Array.from({ length: 40 }, () => 22)];
-    const { analysis } = await loadTripAnalysis(async () => trip(speeds), 'profile-1', 'trip-1');
+  it('keeps insufficient data distinct from a missing stored result', async () => {
+    const input = trip(steady(20));
+    const stored = analyzeTrip(input);
+    expect(stored.status).toBe('insufficient-data');
+    if (stored.status === 'insufficient-data') {
+      expect(insufficientDataMessage(stored)).toContain('60 seconds');
+    }
 
-    expect(analysis.status).toBe('complete');
-    if (analysis.status !== 'complete') return;
-    const acceleration = analysis.deductions.find(deduction => deduction.kind === 'acceleration');
-    expect(acceleration?.eventCount).toBe(1);
-    expect(analysis.score).toBe(100 - totalDeducted(analysis.deductions));
-    expect(analysis.score).toBeLessThan(100);
+    await expect(loadTripAnalysis(async () => input, async () => stored, 'profile-1', 'trip-1'))
+      .resolves.toEqual({ trip: input, analysis: stored });
+    await expect(loadTripAnalysis(async () => input, async () => null, 'profile-1', 'trip-1'))
+      .resolves.toBeNull();
   });
 
-  it('explains why a short trip has no score', async () => {
-    const { analysis } = await loadTripAnalysis(async () => trip(steady(20)), 'profile-1', 'trip-1');
-
-    expect(analysis.status).toBe('insufficient-data');
-    if (analysis.status !== 'insufficient-data') return;
-    expect(analysis.score).toBeNull();
-    expect(insufficientDataMessage(analysis)).toContain('60 seconds');
-  });
-
-  it('passes a missing trip through so the screen can show it', async () => {
+  it('passes a missing trip through without fetching an analysis', async () => {
     const missing = async () => { throw new SavedTripNotFoundError(); };
+    const getAnalysis = jest.fn(async () => null);
 
-    await expect(loadTripAnalysis(missing, 'profile-1', 'trip-1')).rejects.toBeInstanceOf(SavedTripNotFoundError);
+    await expect(loadTripAnalysis(missing, getAnalysis, 'profile-1', 'trip-1'))
+      .rejects.toBeInstanceOf(SavedTripNotFoundError);
+    expect(getAnalysis).not.toHaveBeenCalled();
+  });
+
+  it('passes a storage error through so the screen can offer a retry', async () => {
+    const error = new Error('Cannot reach storage');
+    const unavailable = async () => { throw error; };
+
+    await expect(loadTripAnalysis(async () => trip(steady(70)), unavailable, 'profile-1', 'trip-1'))
+      .rejects.toBe(error);
   });
 });
 
@@ -92,5 +105,6 @@ describe('analysis formatting', () => {
     expect(formatCoverage(null)).toBe('Coverage unavailable');
     expect(formatDeduction(0)).toBe('0');
     expect(formatDeduction(7)).toBe('-7');
+    expect(totalDeducted([{ kind: 'braking', eventCount: 1, pointsPerEvent: 7, deductedPoints: 7 }])).toBe(7);
   });
 });
