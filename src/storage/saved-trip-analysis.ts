@@ -29,3 +29,29 @@ export function startSavedTripAnalysis(store: SavedTripAnalysisStore, driverProf
 
   return { status: 'pending' as const, tripId, completion: run() };
 }
+
+export function createSavedTripAnalysisQueue(store: SavedTripAnalysisStore) {
+  const pending = new Map<string, Promise<SavedTripAnalysisOutcome>>();
+
+  function key(driverProfileId: string, tripId: string) {
+    return `${driverProfileId}:${tripId}`;
+  }
+
+  function enqueue(driverProfileId: string, tripId: string) {
+    const id = key(driverProfileId, tripId);
+    const previous = pending.get(id) ?? Promise.resolve();
+    const completion = previous.then(() => startSavedTripAnalysis(store, driverProfileId, tripId).completion);
+    pending.set(id, completion);
+    void completion.finally(() => {
+      if (pending.get(id) === completion) pending.delete(id);
+    });
+    return completion;
+  }
+
+  return {
+    enqueue,
+    getPending(driverProfileId: string, tripId: string) {
+      return pending.get(key(driverProfileId, tripId));
+    },
+  };
+}
