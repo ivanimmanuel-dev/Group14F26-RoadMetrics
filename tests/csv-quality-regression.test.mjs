@@ -22,12 +22,12 @@ function verify(trip) {
   assert.equal(q.coveredSeconds,662);assert.equal(q.coverage,1);
   assert.ok(q.samples.every(s=>s.qualityFlags.length===0));
 }
-test('supplied CSV has the current quality-policy baseline without modifying raw readings',()=>{
+test('synthetic CSV has the current quality-policy baseline without modifying raw readings',()=>{
   const trip=fixture(),before=structuredClone(trip);verify(trip);verify(trip);assert.deepEqual(trip,before);
   assert.equal(trip.samples.filter(s=>s.speed===0).length,64);
 });
 test('every source row retains its coordinates, speed, source and Toronto wall clock',()=>{
-  const rows=readFileSync(new URL('../src/fixtures/csv/Test Trip-2026-09-12.csv',import.meta.url),'utf8').trimEnd().split('\r\n').slice(1);
+  const rows=readFileSync(new URL('../src/fixtures/csv/Synthetic Test Trip.csv',import.meta.url),'utf8').trimEnd().split('\r\n').slice(1);
   const trip=fixture();assert.equal(rows.length,trip.samples.length);
   const clock=new Intl.DateTimeFormat('en-US',{timeZone:'America/Toronto',year:'numeric',month:'numeric',day:'numeric',hour:'numeric',minute:'2-digit',second:'2-digit',hour12:true});
   rows.forEach((row,index)=>{
