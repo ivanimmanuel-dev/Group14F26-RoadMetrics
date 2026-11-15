@@ -1,8 +1,9 @@
-import { useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { ScreenSafeArea } from '@/components/screen-safe-area';
+import RouteMap from '@/components/trips/route-map';
 import { LoadingMessage, StateMessage } from '@/components/trips/state-message';
 import { Palette, Radius } from '@/constants/palette';
 import { statisticsExampleTrip } from '@/fixtures/trips';
@@ -18,6 +19,7 @@ import {
 import { collectionNotices } from '@/lib/trip-history';
 import { loadTripWithStatistics } from '@/lib/trip-statistics';
 import { validateTripQuality } from '@/lib/trip-quality';
+import { buildTripRoute } from '@/lib/trip-route';
 import { cloudTrips } from '@/storage/cloud-trips';
 
 type Result = Awaited<ReturnType<typeof loadTripWithStatistics>>;
@@ -82,7 +84,8 @@ function TripDetails({ result }: { result: Result }) {
   const { trip, statistics } = result;
   const isExample = trip.isExample === true;
   const quality = validateTripQuality(trip);
-  const hasRoute = quality.intervals.some(interval => interval.routeEligible);
+  const route = buildTripRoute(trip);
+  const hasRoute = route.points.length > 0;
 
   return (
     <>
@@ -93,6 +96,8 @@ function TripDetails({ result }: { result: Result }) {
         </Text>
         <Text style={styles.badge}>{sourceLabel(trip.source)}</Text>
       </View>
+
+      <RouteMap route={route} />
 
       <View style={styles.tiles}>
         <View style={styles.tile}>
@@ -126,9 +131,15 @@ function TripDetails({ result }: { result: Result }) {
 
       <Text accessibilityRole="header" style={styles.section}>Driving analysis</Text>
       <View style={styles.card}>
-        <Text style={styles.body}>Driving analysis is not available for this trip yet, so it has no score.</Text>
-        <Pressable accessibilityRole="button" accessibilityState={{ disabled: true }} disabled style={styles.disabledButton}>
-          <Text style={styles.disabledButtonText}>View driving analysis</Text>
+        <Text style={styles.body}>See how the score for this trip was calculated and which events shaped it.</Text>
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => router.push({
+            pathname: '/trips/analysis/[tripId]',
+            params: { tripId: trip.id, driverProfileId: trip.driverProfileId },
+          })}
+          style={styles.analysisButton}>
+          <Text style={styles.analysisButtonText}>View driving analysis</Text>
         </Pressable>
       </View>
     </>
@@ -176,13 +187,13 @@ const styles = StyleSheet.create({
   notice: { backgroundColor: Palette.amberSoft, borderRadius: Radius.card, padding: 16, gap: 4 },
   noticeTitle: { fontSize: 15, fontWeight: '700', color: Palette.amber },
   noticeBody: { fontSize: 14, lineHeight: 20, color: Palette.amber },
-  disabledButton: {
+  analysisButton: {
     minHeight: 48,
     borderRadius: Radius.control,
-    backgroundColor: Palette.border,
+    backgroundColor: Palette.navy,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  disabledButtonText: { fontSize: 16, fontWeight: '600', color: Palette.textSecondary },
+  analysisButtonText: { fontSize: 16, fontWeight: '600', color: Palette.navyText },
 });
 
