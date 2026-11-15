@@ -59,7 +59,7 @@ function Importer({ profile, onImported }: Props & { profile: DriverProfile }) {
   }
   return <View style={styles.card}>
     <Text accessibilityRole="header" style={styles.heading}>Development test data</Text>
-    <Text style={styles.body}>Load the supplied 622-reading CSV for {profile.display_name}. It will appear as imported test data.</Text>
+    <Text style={styles.body}>Load a synthetic 622-reading CSV for {profile.display_name}. It will appear as imported test data.</Text>
     <Pressable accessibilityRole="button" disabled={busy} onPress={() => { void importTrip(); }}
       style={[styles.button, busy && styles.disabled]}>
       <Text style={styles.buttonText}>{busy ? 'Loading CSV...' : 'Load CSV test trip'}</Text>

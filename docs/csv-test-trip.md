@@ -1,44 +1,24 @@
-# Supplied CSV test trip (AB#76)
+# CSV test fixture (task 76)
 
-`src/fixtures/csv/Test Trip-2026-09-12.csv` is the original attachment on Azure
-story #27. It remains byte-for-byte unchanged (36,206 bytes, SHA-256
-`a2d106ba613ac800d7d6e012298b0465c15966a07ba08a1ce270903be858ba3e`).
-It contains 622 readings, including duplicate timestamps. Rows are never sorted,
-deduplicated, interpolated or resampled.
+The original Test Trip-2026-09-12.csv remains attached to Azure story #27. Permission to distribute its observed route and timestamps through GitHub or the application is unconfirmed. The current app fixture contains only generated synthetic data. Do not bundle or redistribute the original without documented clearance.
 
-## Timestamp and measurement contract
+The original was present in earlier commits. Removing it from the current tree does not erase historical Git objects. Repository owners must decide whether historical copies need a separate coordinated cleanup. This change does not rewrite shared history or claim the original was purged.
 
-- The CSV uses month/day/year and a quoted 12-hour timestamp containing a comma.
-- Local timestamps are assumed to be America/Toronto on September 12, 2026:
-  EDT, UTC-04:00. This is an explicit fixture assumption, not location-based detection.
-- Conversion uses UTC arithmetic, independently of the phone/computer's timezone.
-  Other dates are rejected because this small fixture converter is not a general
-  timezone-aware file uploader.
-- The first/last instants are `2026-09-12T19:18:04.000Z` and
-  `2026-09-12T19:29:06.000Z`: 662 seconds apart. Maximum speed is 83.7 km/h.
-- Trip source is `csv`; each reading retains the original `Speed source` value
-  (`gps` in this file) and explicit `km/h` units. Zero stays zero; blank numeric
-  measurements stay null. Finite out-of-range measurements remain available for
-  the existing quality validator. Invalid numeric text is rejected with its record.
-- Sequence is the zero-based source row index. All duplicate/equal observation
-  times are retained for the validator to exclude from acceleration as appropriate.
-- Callers supply the owned profile and trip identity. Conversion performs no
-  authentication, database writes, scoring or event detection.
-- `isExample: true` identifies this as test data through the existing saved-trip
-  schema; loading and more explicit UI labels belong to task #77.
+## Synthetic contract
 
-## Reuse without a native file dependency
+scripts/create-synthetic-csv.mjs generates src/fixtures/csv/Synthetic Test Trip.csv entirely from arithmetic, without reading the attachment. Coordinates describe a fictional path near (0, 0), and the schedule starts at the deliberately chosen September 12, 2026 noon. Every source value is csv. No observed route or observation timestamps are copied.
 
-`createCsvTestTrip({ id, driverProfileId })` returns a fresh `Trip` with the normal
-`TripSample` structure. The app imports a generated TypeScript string rather than
-requiring Metro configuration or a new filesystem/asset library.
+The 622 readings span 662 seconds, with maximum generated speed 83.7 km/h. Six equal-time intervals exercise invalid-interval handling; 64 zero-speed readings represent stopped observations. SHA-256: c4d5682212feabdec1d97d67b6ff2202da2e716f782ec45bbf69803b0843601f.
 
-Run `node scripts/generate-csv-fixture.mjs` to regenerate that string and
-`node scripts/generate-csv-fixture.mjs --check` to verify it. The generator refuses
-to silently accept changes to the source attachment. Both the original CSV and
-the generated string are retained, and tests compare every source byte.
+Matching headline statistics does not make synthetic data evidence about the original route or driving behaviour. The original still needs a separately authorized local import/reopen acceptance check for task #79.
 
-Run converter tests with `node --experimental-strip-types --test tests/trip-csv.test.mjs`.
-The parser handles quoted commas/fields, escaped quotes, BOM, CRLF/LF, and missing
-measurements. It rejects malformed quoting, wrong headers/field counts, invalid
-timestamps, unsupported sources and non-finite numbers instead of dropping rows.
+Conversion preserves rows, source order, km/h units, source values, missing measurements and duplicate timestamps. September 12 uses the documented America/Toronto UTC-04:00 assumption; UTC arithmetic makes it independent of host timezone. Other dates remain rejected: this is a fixture converter, not a general uploader. createCsvTestTrip({ id, driverProfileId }) returns a fresh trip marked as example data.
+
+Run:
+
+- node scripts/create-synthetic-csv.mjs
+- node scripts/generate-csv-fixture.mjs
+- node scripts/generate-csv-fixture.mjs --check
+- node --experimental-strip-types --test tests/trip-csv.test.mjs
+
+The parser can still convert the original attachment locally if its data owner authorizes that workflow. The app only calls the synthetic fixture factory. Tests verify pinned/generated bytes, quoted fields, timezones, missing values and readable rejection of malformed input.

@@ -1,7 +1,7 @@
 # Development CSV loader (AB#77)
 
 In a development build, open Trips and use **Load CSV test trip**. The action
-imports the bundled 622-reading fixture for the selected driver from the owned
+imports the bundled synthetic 622-reading fixture for the selected driver from the owned
 profile context. It uses the existing `cloudTrips.saveTrip` service with the
 expected account ID, including its pending-save queue and database ownership
 checks. There is no general file-upload screen, new dependency or schema change.
@@ -33,3 +33,5 @@ retry, repeated calls, reopening, different account/profile identities, concurre
 remounts, changed selection, storage failures and durable test-data labels.
 Tests use the existing service interfaces and in-memory storage; they do not claim
 live Supabase verification. The deferred live checks remain in the project checklist.
+
+Review fix: Trips history, example saves, CSV saves and navigation now use the same selected-profile context. The keyed screen resets on account/profile changes. Import-triggered refresh errors propagate to the importer, which reports successful saving separately from failed history refresh. Real-screen tests cover a selected profile different from the account default. The original observed route/timestamps are not bundled; see csv-test-trip.md.
