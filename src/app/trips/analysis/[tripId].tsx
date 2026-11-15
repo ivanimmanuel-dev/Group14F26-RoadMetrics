@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { ScreenSafeArea } from '@/components/screen-safe-area';
+import { DrivingEventList } from '@/components/trips/driving-event-list';
 import ScoreRing from '@/components/trips/score-ring';
 import { LoadingMessage, StateMessage } from '@/components/trips/state-message';
 import { Palette, Radius } from '@/constants/palette';
@@ -129,6 +130,8 @@ function Analysis({ view }: { view: TripAnalysisView }) {
           <Text style={styles.noticeBody}>{insufficientDataMessage(analysis)}</Text>
         </View>
       )}
+
+      <DrivingEventList events={analysis.events} />
 
       <Text style={styles.rules}>
         Scoring rules {analysis.policy.version}
