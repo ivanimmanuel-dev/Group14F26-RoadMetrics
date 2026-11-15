@@ -3,6 +3,8 @@ import { supabase } from '@/lib/supabase';
 import { createPendingTripStore } from '@/lib/pending-trip-store';
 import { clearSavedRecordingCheckpoint } from '@/lib/trip-recorder';
 import { cloudTrips as remoteTrips } from './cloud-trip-api';
+import { cloudTripAnalysis } from './cloud-trip-analysis';
+import { createSavedTripAnalysisQueue } from './saved-trip-analysis';
 import type { Trip } from '@/types/trip';
 
 const listeners = new Set<() => void>();
@@ -15,11 +17,17 @@ async function ownerId(): Promise<string> {
   return data.session.user.id;
 }
 
+export const savedTripAnalysis = createSavedTripAnalysisQueue({
+  getTrip: remoteTrips.getTrip,
+  replaceAnalysis: cloudTripAnalysis.replaceAnalysis,
+});
+
 const pending = createPendingTripStore(AsyncStorage, async (owner, trip) => {
   if (await ownerId() !== owner) {
     throw new Error('Sign in to the account that owns this pending trip.');
   }
   await remoteTrips.saveTrip(trip);
+  void savedTripAnalysis.enqueue(trip.driverProfileId, trip.id);
   await clearSavedRecordingCheckpoint(AsyncStorage, owner, trip);
 });
 

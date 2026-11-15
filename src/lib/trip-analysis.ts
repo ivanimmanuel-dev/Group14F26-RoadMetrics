@@ -1,14 +1,15 @@
 import type { TripAnalysis } from '../types/driving-analysis';
 import type { Trip } from '../types/trip';
-import { analyzeTrip } from './driving-analysis';
 
 export type TripAnalysisView = { trip: Trip; analysis: TripAnalysis };
 
 export async function loadTripAnalysis(
   getTrip: (driverProfileId: string, tripId: string) => Promise<Trip>,
+  getAnalysis: (driverProfileId: string, tripId: string) => Promise<TripAnalysis | null>,
   driverProfileId: string,
   tripId: string,
-): Promise<TripAnalysisView> {
+): Promise<TripAnalysisView | null> {
   const trip = await getTrip(driverProfileId, tripId);
-  return { trip, analysis: analyzeTrip(trip) };
+  const analysis = await getAnalysis(driverProfileId, tripId);
+  return analysis ? { trip, analysis } : null;
 }

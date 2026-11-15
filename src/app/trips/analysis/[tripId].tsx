@@ -1,8 +1,9 @@
-import { useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { ScreenSafeArea } from '@/components/screen-safe-area';
+import { DrivingEventList } from '@/components/trips/driving-event-list';
 import ScoreRing from '@/components/trips/score-ring';
 import { LoadingMessage, StateMessage } from '@/components/trips/state-message';
 import { Palette, Radius } from '@/constants/palette';
@@ -18,11 +19,13 @@ import { SavedTripNotFoundError } from '@/lib/local-trip-store';
 import { formatDuration, formatLongDate } from '@/lib/trip-format';
 import { tripTitle } from '@/lib/trip-history';
 import { loadTripAnalysis, type TripAnalysisView } from '@/lib/trip-analysis';
+import { cloudTripAnalysis } from '@/storage/cloud-trip-analysis';
 import { cloudTrips } from '@/storage/cloud-trips';
 
 type ScreenState =
   | { kind: 'loading' }
   | { kind: 'missing' }
+  | { kind: 'no-analysis' }
   | { kind: 'error' }
   | { kind: 'ready'; view: TripAnalysisView };
 
@@ -37,8 +40,8 @@ function AnalysisContent({ tripId, profileId }: { tripId: string; profileId: str
 
   useEffect(() => {
     let active = true;
-    loadTripAnalysis(cloudTrips.getTrip, profileId, tripId)
-      .then(view => { if (active) setState({ kind: 'ready', view }); })
+    loadTripAnalysis(cloudTrips.getTrip, cloudTripAnalysis.getAnalysis, profileId, tripId)
+      .then(view => { if (active) setState(view ? { kind: 'ready', view } : { kind: 'no-analysis' }); })
       .catch(error => {
         if (active) setState({ kind: error instanceof SavedTripNotFoundError ? 'missing' : 'error' });
       });
@@ -58,6 +61,17 @@ function AnalysisContent({ tripId, profileId }: { tripId: string; profileId: str
           <StateMessage
             title="Trip not available"
             message="This trip does not exist, or you do not have access to it. Go back to choose another trip."
+          />
+        ) : null}
+        {state.kind === 'no-analysis' ? (
+          <StateMessage
+            title="No saved analysis"
+            message="Go to Trip Details to check the analysis status or start analysis for this trip."
+            actionLabel="Back to Trip Details"
+            onAction={() => {
+              if (router.canGoBack()) router.back();
+              else router.replace({ pathname: '/trips/[tripId]', params: { tripId, driverProfileId: profileId } });
+            }}
           />
         ) : null}
         {state.kind === 'error' ? (
@@ -81,12 +95,9 @@ function Analysis({ view }: { view: TripAnalysisView }) {
 
   return (
     <>
-      <View style={styles.headerRow}>
-        <Text style={styles.date}>
-          {trip.startedAt ? `${formatLongDate(trip.startedAt)} · ${heading}` : heading}
-        </Text>
-        <Text style={styles.badge}>Preview</Text>
-      </View>
+      <Text style={styles.date}>
+        {trip.startedAt ? `${formatLongDate(trip.startedAt)} · ${heading}` : heading}
+      </Text>
 
       <ScoreRing score={analysis.score} maximum={analysis.policy.maximumScore} />
       <Text style={styles.summary}>
@@ -120,8 +131,10 @@ function Analysis({ view }: { view: TripAnalysisView }) {
         </View>
       )}
 
+      <DrivingEventList events={analysis.events} />
+
       <Text style={styles.rules}>
-        Preview: calculated when this screen opened, not a saved result. Rules {analysis.policy.version}.
+        Scoring rules {analysis.policy.version}
       </Text>
     </>
   );
@@ -130,18 +143,7 @@ function Analysis({ view }: { view: TripAnalysisView }) {
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: Palette.background },
   content: { padding: 16, gap: 12 },
-  headerRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
-  date: { flex: 1, fontSize: 14, color: Palette.textSecondary },
-  badge: {
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: Radius.pill,
-    overflow: 'hidden',
-    backgroundColor: Palette.amberSoft,
-    color: Palette.amber,
-    fontSize: 13,
-    fontWeight: '600',
-  },
+  date: { fontSize: 14, color: Palette.textSecondary },
   summary: { fontSize: 14, color: Palette.textSecondary, textAlign: 'center' },
   section: { fontSize: 18, fontWeight: '700', color: Palette.text, marginTop: 8 },
   row: {
