@@ -44,6 +44,7 @@ export default function DriverProfileManager() {
   return <ScreenSafeArea style={styles.screen}>
     <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
       <Link href="/" style={styles.link}>Back to Home</Link>
+      <Link href="/trips" style={styles.link}>Back to Trips</Link>
       <Text accessibilityRole="header" style={styles.title}>Driver profiles</Text>
       <Text>Choose who is driving. End and save the current trip before switching drivers.</Text>
       {loading && <Text>Loading profiles...</Text>}
