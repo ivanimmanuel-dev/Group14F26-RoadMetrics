@@ -59,6 +59,19 @@ On November 15, 2026, all 179 core tests (including 17 verifier contract tests),
 five focused app-adapter tests, TypeScript and Expo lint passed. The command's
 missing-configuration preflight was also checked; it exits before any requests.
 
-Live execution is pending and requires private credentials for two distinct,
-confirmed test accounts. Keep AB#89 In Progress until the live command passes.
-Record its date, commit and redacted PASS/cleanup result here once it has actually run.
+Live execution passed on November 15, 2026, against the configured development
+project at verifier commit `b82b7676dc8547ac64cb17cf6dc2e3f1ef393726`, using two
+distinct confirmed accounts and the publishable key. The command exited zero:
+
+```text
+PASS: two authenticated accounts; synthetic CSV reopen; one current row;
+matching replaced event sets; late-failure rollback; foreign RPC/direct-table
+reads, inserts, updates and deletes blocked in both directions;
+temporary record cleanup confirmed.
+```
+
+The live result verifies the deployed RPCs and ownership policies at that time,
+including the late CHECK failure preserving the prior rows and event IDs.
+Both temporary profiles/trips were confirmed absent after cleanup. Credentials,
+account identities and tokens are excluded from this evidence. AB#89 is ready
+for review; no phone UI or original professor-provided CSV acceptance is claimed.
