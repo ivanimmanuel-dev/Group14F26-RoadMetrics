@@ -45,4 +45,3 @@ try {
   console.error('FAIL: private source verification failed. No source readings printed.');
   process.exitCode = 1;
 }
-
