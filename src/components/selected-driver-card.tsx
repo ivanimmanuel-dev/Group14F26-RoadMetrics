@@ -1,4 +1,5 @@
 import { StyleSheet, Text, View } from 'react-native';
+import { Link } from 'expo-router';
 
 import { useSelectedDriverProfile } from '@/components/driver-profile-context';
 import { Palette, Radius } from '@/constants/palette';
@@ -12,10 +13,11 @@ export default function SelectedDriverCard() {
   const profile = useSelectedDriverProfile();
 
   return (
-    <View accessible accessibilityLabel={`Selected driver ${profile.display_name}`} style={styles.card}>
+    <View style={styles.card}>
       <View style={styles.avatar}>
         <Text style={styles.avatarText}>{initials(profile.display_name)}</Text>
       </View>
+      <Link href="/trips/profiles" accessibilityRole="button" style={{ padding: 12, color: Palette.teal }}>Manage drivers</Link>
       <View style={styles.text}>
         <Text style={styles.name} numberOfLines={1}>{profile.display_name}</Text>
         <Text style={styles.label}>Selected driver</Text>

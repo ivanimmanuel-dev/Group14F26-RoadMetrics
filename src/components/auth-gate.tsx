@@ -3,9 +3,9 @@ import {
   ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View,
 } from 'react-native';
 import { supabase } from '@/lib/supabase';
-import { getCurrentDriverProfile, signOut, type DriverProfile } from '@/lib/auth';
+import { getCurrentDriverProfile, selectDriverProfile, signOut, type DriverProfile } from '@/lib/auth';
 import { MinTouchTarget, Palette, Radius } from '@/constants/palette';
-import { DriverProfileProvider } from '@/components/driver-profile-context';
+import { DriverProfileActionsProvider, DriverProfileProvider } from '@/components/driver-profile-context';
 
 export default function AuthGate({ children }: { children: ReactNode }) {
   const [userId, setUserId] = useState<string | null | undefined>(undefined);
@@ -104,7 +104,12 @@ export default function AuthGate({ children }: { children: ReactNode }) {
         <Pressable accessibilityRole="button" onPress={logout} style={styles.signOut}>
           <Text style={styles.signOutText}>Sign out</Text>
         </Pressable>
-        <DriverProfileProvider value={profile}>{children}</DriverProfileProvider>
+        <DriverProfileActionsProvider value={async next => {
+          await selectDriverProfile(next);
+          setProfile(next);
+        }}>
+          <DriverProfileProvider value={profile}>{children}</DriverProfileProvider>
+        </DriverProfileActionsProvider>
       </View>
     );
   }
