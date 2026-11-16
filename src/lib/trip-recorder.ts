@@ -24,10 +24,10 @@ const errorText = (error: unknown) => error instanceof Error ? error.message : S
 // Share the disk queue across Home remounts so an older write cannot resurrect an ended session.
 const checkpointWrites = new Map<string, Promise<unknown>>();
 const preparingRecorders = new Set<symbol>();
-const profileLocks = new Map<string, boolean>();
+const profileLocks = new Map<string, { tripId: string | null; endedAt: string | null; phase: RecorderState['phase'] }>();
 
 export function isProfileRecording(ownerId: string, profileId: string) {
-  return preparingRecorders.size > 0 || profileLocks.get(`${ownerId}:${profileId}`) === true;
+  return preparingRecorders.size > 0 || profileLocks.has(`${ownerId}:${profileId}`);
 }
 
 export async function clearSavedRecordingCheckpoint(
@@ -36,11 +36,19 @@ export async function clearSavedRecordingCheckpoint(
   const itemKey = `roadmetrics:active:v1:${ownerId}:${trip.driverProfileId}`;
   const next = (checkpointWrites.get(itemKey) ?? Promise.resolve()).catch(() => undefined).then(async () => {
     const raw = await storage.getItem(itemKey);
-    if (!raw) return;
-    const current = JSON.parse(raw) as Trip;
-    if (current.id === trip.id && current.driverProfileId === trip.driverProfileId
-      && current.endedAt !== null && current.endedAt === trip.endedAt) {
+    if (raw) {
+      const current = JSON.parse(raw) as Trip;
+      if (current.id !== trip.id || current.driverProfileId !== trip.driverProfileId
+        || current.endedAt === null || current.endedAt !== trip.endedAt) return;
       await storage.removeItem(itemKey);
+    }
+    // A Trips retry can finish after Home was disposed. Release only the lock
+    // belonging to this completed snapshot, never a newer/active recording.
+    const lockKey = `${ownerId}:${trip.driverProfileId}`;
+    const lock = profileLocks.get(lockKey);
+    if (lock?.tripId === trip.id && lock.endedAt !== null && lock.endedAt === trip.endedAt
+      && ['saving', 'save-failed'].includes(lock.phase)) {
+      profileLocks.delete(lockKey);
     }
   });
   checkpointWrites.set(itemKey, next);
@@ -65,9 +73,11 @@ export function createTripRecorder(deps: Dependencies) {
     state = { ...state, ...update };
     if (profile) {
       preparingRecorders.delete(recorderToken);
-      profileLocks.set(`${profile.account_id}:${profile.id}`,
-        ['loading', 'starting', 'saving', 'save-failed'].includes(state.phase)
-        || !!state.trip && state.trip.endedAt === null);
+      const lockKey = `${profile.account_id}:${profile.id}`;
+      if (['loading', 'starting', 'saving', 'save-failed'].includes(state.phase)
+        || !!state.trip && state.trip.endedAt === null) {
+        profileLocks.set(lockKey, { tripId: state.trip?.id ?? null, endedAt: state.trip?.endedAt ?? null, phase: state.phase });
+      } else profileLocks.delete(lockKey);
     }
     if (!disposed) for (const listener of listeners) listener();
   }
