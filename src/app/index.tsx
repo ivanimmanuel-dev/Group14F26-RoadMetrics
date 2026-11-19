@@ -9,7 +9,7 @@ import { cloudTrips } from '@/storage/cloud-trips';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { randomUUID } from 'expo-crypto';
 import * as Location from 'expo-location';
-import { useFocusEffect } from 'expo-router';
+import { Link, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
@@ -85,6 +85,7 @@ export default function HomeScreen() {
         <Text style={styles.title}>RoadMetrics</Text>
         <Text style={styles.subtitle}>Smart Driving Tracker</Text>
         <SelectedDriverCard />
+        <Link href="/trips/progress" style={{ padding: 16, color: '#0f172a', fontWeight: '600' }}>View driving progress</Link>
         <View style={styles.card}>
           <Text style={styles.status}>{{
             loading: 'Preparing recording', idle: 'No active trip', starting: 'Starting GPS...',
