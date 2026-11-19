@@ -61,6 +61,10 @@ async function readTrip(row: TripRow): Promise<Trip> {
 }
 
 export const cloudTrips = {
+  async deleteTrip(driverProfileId: string, tripId: string): Promise<void> {
+    const { error } = await supabase.rpc('delete_trip', { profile_id: driverProfileId, trip_id: tripId });
+    if (error) throw new Error(error.message);
+  },
   async saveTrip(trip: Trip): Promise<void> {
     const { error } = await supabase.rpc('save_trip', { payload: trip });
     if (error) throw error;

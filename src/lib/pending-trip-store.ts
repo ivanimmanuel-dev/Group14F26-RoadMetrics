@@ -7,6 +7,9 @@ type Storage = {
   getAllKeys(): Promise<readonly string[]>;
 };
 type Entry = { ownerId: string; createdAt: string; trip: Trip };
+export class DeletedTripError extends Error {
+  constructor() { super('This trip was deleted and cannot be saved again.'); this.name = 'DeletedTripError'; }
+}
 
 export function createPendingTripStore(
   storage: Storage,
@@ -26,7 +29,10 @@ export function createPendingTripStore(
     const previous = uploads.get(itemKey) ?? Promise.resolve();
     const next = previous.catch(() => undefined).then(async () => {
       // Skip snapshots replaced or saved while waiting to upload.
-      const current = await run(() => storage.getItem(itemKey));
+      const current = await run(async () => {
+        if (await storage.getItem(deletedKey(ownerId, entry.trip.id))) return null;
+        return storage.getItem(itemKey);
+      });
       if (current !== raw) return false;
       await send(ownerId, entry.trip);
       await run(async () => {
@@ -45,6 +51,10 @@ export function createPendingTripStore(
   }
   function key(ownerId: string, tripId: string) {
     return prefix(ownerId) + encodeURIComponent(tripId);
+  }
+  function deletedKey(ownerId: string, tripId: string) {
+    prefix(ownerId); // Require the same account identity used for pending entries.
+    return `roadmetrics:deleted:v1:${encodeURIComponent(ownerId)}:${encodeURIComponent(tripId)}`;
   }
   async function entries(ownerId: string): Promise<Entry[]> {
     const keys = (await storage.getAllKeys())
@@ -72,11 +82,27 @@ export function createPendingTripStore(
       const entry = JSON.parse(raw) as Entry;
       const itemKey = key(ownerId, entry.trip.id);
       // Persist first, then upload WITHOUT holding the disk queue.
-      return run(async () => { await storage.setItem(itemKey, raw); })
+      return run(async () => {
+        if (await storage.getItem(deletedKey(ownerId, entry.trip.id))) throw new DeletedTripError();
+        await storage.setItem(itemKey, raw);
+      })
         .then(async () => { await upload(ownerId, entry, raw); });
     },
     list(ownerId: string): Promise<Trip[]> {
       return run(async () => (await entries(ownerId)).map(entry => entry.trip));
+    },
+    markDeleted(ownerId: string, driverProfileId: string, tripId: string): Promise<void> {
+      return run(async () => {
+        // Called only after the server confirms deletion. Retain this small
+        // account-scoped marker so stale UI/drafts cannot enqueue the ID again.
+        await storage.setItem(deletedKey(ownerId, tripId), JSON.stringify({ driverProfileId }));
+        const itemKey = key(ownerId, tripId), raw = await storage.getItem(itemKey);
+        if (!raw) return;
+        const entry = JSON.parse(raw) as Entry;
+        if (entry.ownerId === ownerId && entry.trip?.id === tripId && entry.trip.driverProfileId === driverProfileId) {
+          await storage.removeItem(itemKey);
+        }
+      });
     },
     retry(ownerId: string): Promise<{ saved: number; failed: number }> {
       return run(() => entries(ownerId)).then(async queued => {

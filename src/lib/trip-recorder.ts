@@ -56,6 +56,27 @@ export async function clearSavedRecordingCheckpoint(
   finally { if (checkpointWrites.get(itemKey) === next) checkpointWrites.delete(itemKey); }
 }
 
+export async function clearDeletedRecordingCheckpoint(
+  storage: Dependencies['storage'], ownerId: string, driverProfileId: string, tripId: string,
+) {
+  const itemKey = `roadmetrics:active:v1:${ownerId}:${driverProfileId}`;
+  const next = (checkpointWrites.get(itemKey) ?? Promise.resolve()).catch(() => undefined).then(async () => {
+    const raw = await storage.getItem(itemKey);
+    if (raw) {
+      const current = JSON.parse(raw) as Trip;
+      if (current.id !== tripId || current.driverProfileId !== driverProfileId || current.endedAt === null) return;
+      await storage.removeItem(itemKey);
+    }
+    const lockKey = `${ownerId}:${driverProfileId}`, lock = profileLocks.get(lockKey);
+    if (lock?.tripId === tripId && lock.endedAt !== null && ['saving', 'save-failed'].includes(lock.phase)) {
+      profileLocks.delete(lockKey);
+    }
+  });
+  checkpointWrites.set(itemKey, next);
+  try { await next; }
+  finally { if (checkpointWrites.get(itemKey) === next) checkpointWrites.delete(itemKey); }
+}
+
 /** One controller per mounted Home. A generation invalidates every late async callback. */
 export function createTripRecorder(deps: Dependencies) {
   const recorderToken = Symbol();
