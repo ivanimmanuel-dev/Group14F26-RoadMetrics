@@ -4,6 +4,7 @@ import HomeScreen from '../src/app/index';
 import { cloudTrips } from '@/storage/cloud-trips';
 
 jest.mock('expo-router', () => ({
+  Link: require('react-native').Text,
   useFocusEffect: (effect: () => void) => require('react').useEffect(effect, [effect]),
 }));
 jest.mock('@/components/screen-safe-area', () => ({ ScreenSafeArea: require('react-native').View }));
