@@ -3,7 +3,7 @@ import DevelopmentCsvImport from '@/components/development-csv-import';
 import { useSelectedDriverProfile } from '@/components/driver-profile-context';
 import { Image } from 'expo-image';
 import { randomUUID } from 'expo-crypto';
-import { router, useFocusEffect } from 'expo-router';
+import { Link, router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 
@@ -96,6 +96,7 @@ function SelectedDriverTrips({ profile }: { profile: DriverProfile }) {
         contentContainerStyle={styles.content}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} />}>
         <Text accessibilityRole="header" style={styles.title}>Your trips</Text>
+        <Link href="/trips/shared">Shared with me</Link>
         <Text style={styles.subtitle}>Every drive in one place.</Text>
         <PendingTripSaves onSynced={() => { void load(); }} />
         <DevelopmentCsvImport onImported={async trip => {
