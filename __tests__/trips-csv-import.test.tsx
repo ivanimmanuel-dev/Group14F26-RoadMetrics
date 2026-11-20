@@ -5,7 +5,7 @@ import { cloudTrips } from '@/storage/cloud-trips';
 import { router } from 'expo-router';
 import { createCsvTestTrip } from '@/fixtures/csv-test-trip';
 
-jest.mock('expo-router', () => ({ router: { push: jest.fn() },
+jest.mock('expo-router', () => ({ Link: require('react-native').Text, router: { push: jest.fn() },
   useFocusEffect: (callback: () => void) => { const React = jest.requireActual('react'); React.useEffect(callback, [callback]); } }));
 jest.mock('expo-image', () => ({ Image: () => null }));
 jest.mock('@/components/screen-safe-area', () => ({ ScreenSafeArea: ({ children }: { children: React.ReactNode }) => children }));
