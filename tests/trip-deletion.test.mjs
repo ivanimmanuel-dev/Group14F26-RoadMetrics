@@ -70,3 +70,54 @@ test('deleting another trip or account never clears an active checkpoint or lock
   await current.end(); current.dispose(); await current.flush();
   await clearDeletedRecordingCheckpoint(disk, 'owner', 'driver', 'recording-trip');
 });
+
+
+for (const fromServer of [true, false]) test(`Home retry clears a deleted ended trip (${fromServer ? 'server rejection' : 'local marker'}) and permits a new recording`, async () => {
+  const disk = storage(); let fail = true, nextId = 0;
+  const pending = createPendingTripStore(disk, async () => {
+    if (fail) throw Error('offline');
+    throw new DeletedTripError();
+  });
+  const current = createTripRecorder({ profile: async () => ({ id: 'driver', account_id: 'owner', display_name: 'Driver' }),
+    permission: async () => true, watch: async () => ({ remove() {} }), storage: disk,
+    save: async (value, owner) => {
+      try { await pending.save(owner, value); }
+      catch (error) {
+        if (error instanceof DeletedTripError) {
+          await clearDeletedRecordingCheckpoint(disk, owner, value.driverProfileId, value.id);
+          await pending.markDeleted(owner, value.driverProfileId, value.id);
+        }
+        throw error;
+      }
+    }, uuid: () => 'home-' + ++nextId, now: () => Date.parse('2026-11-19T12:00:00Z') });
+  await current.initialize(); await current.start(); await current.end();
+  assert.equal(current.getSnapshot().phase, 'save-failed');
+  if (!fromServer) await pending.markDeleted('owner', 'driver', 'home-1');
+  fail = false;
+  await current.end(); await current.flush();
+  assert.equal(current.getSnapshot().phase, 'idle'); assert.equal(current.getSnapshot().trip, null);
+  assert.match(current.getSnapshot().message, /trip was deleted/);
+  assert.equal(await disk.getItem('roadmetrics:active:v1:owner:driver'), null);
+  assert.equal(isProfileRecording('owner', 'driver'), false);
+  assert.deepEqual(await pending.list('owner'), []);
+  await current.start(); assert.equal(current.getSnapshot().phase, 'recording');
+  assert.equal(current.getSnapshot().trip.id, 'home-2');
+  await current.end(); current.dispose(); await current.flush();
+});
+
+test('deleted Home retry does not rewrite a checkpoint when device cleanup fails', async () => {
+  const disk = storage(); let deleted = false;
+  const current = createTripRecorder({ profile: async () => ({ id: 'cleanup-driver', account_id: 'cleanup-owner', display_name: 'Driver' }),
+    permission: async () => true, watch: async () => ({ remove() {} }), storage: disk,
+    save: async () => { if (deleted) throw new DeletedTripError(); throw Error('offline'); },
+    uuid: () => 'cleanup-trip', now: () => Date.parse('2026-11-19T12:00:00Z') });
+  await current.initialize(); await current.start(); await current.end(); deleted = true;
+  const remove = disk.removeItem; disk.removeItem = async () => { throw Error('device unavailable'); };
+  let writes = 0; const set = disk.setItem; disk.setItem = async (...args) => { writes++; await set(...args); };
+  await current.end(); assert.equal(writes, 1); // Only the pre-save snapshot, never a failed catch rewrite.
+  assert.match(current.getSnapshot().message, /Retry to finish device cleanup/);
+  disk.removeItem = remove; await current.end();
+  assert.equal(current.getSnapshot().phase, 'idle');
+  assert.equal(await disk.getItem('roadmetrics:active:v1:cleanup-owner:cleanup-driver'), null);
+  current.dispose();
+});

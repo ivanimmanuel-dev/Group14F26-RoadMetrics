@@ -1,3 +1,4 @@
+import { DeletedTripError } from './pending-trip-store.ts';
 import type { Trip, TripSample } from '../types/trip';
 import { validateTripQuality } from './trip-quality.ts';
 
@@ -251,6 +252,19 @@ export function createTripRecorder(deps: Dependencies) {
         emit({ trip: saved, phase: 'saved', message: 'Trip saved. Open Trips to review it.' });
         return saved;
       } catch (error) {
+        if (error instanceof DeletedTripError && profile) {
+          try {
+            await clearDeletedRecordingCheckpoint(deps.storage, profile.account_id, completed.driverProfileId, completed.id);
+            if (!disposed) emit({ trip: null, phase: 'idle',
+              message: 'This trip was deleted. You can start a new recording.' });
+            return null;
+          } catch (cleanupError) {
+            // Keep an in-memory retry, but never recreate a deleted checkpoint.
+            if (!disposed) emit({ trip: { ...completed, status: 'save-failed' }, phase: 'save-failed',
+              message: `This trip was deleted. Retry to finish device cleanup. ${errorText(cleanupError)}` });
+            return null;
+          }
+        }
         const failed: Trip = { ...completed, status: 'save-failed' };
         emit({ trip: failed, phase: 'save-failed', message: `Save failed. Retry uses the same trip. ${errorText(error)}` });
         try { await write(failed); } catch { emit({ message: `${state.message} Device storage also failed; keep this screen open.` }); }
