@@ -1,3 +1,4 @@
+import { DeletedTripError } from '@/lib/pending-trip-store';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { supabase } from '@/lib/supabase';
 import { cloudTrips, listPendingTrips, retryPendingTrips } from '@/storage/cloud-trips';
@@ -52,4 +53,55 @@ test('confirmed remote deletion with failed local cleanup can retry without clea
   await cloudTrips.deleteTrip('driver', 'trip', 'owner');
   expect(await listPendingTrips()).toEqual([]);
   expect(remoteTrips.deleteTrip).toHaveBeenCalledTimes(2);
+});
+
+
+test('another device deletion permanently removes only the matching draft and checkpoint on retry', async () => {
+  for (const value of [trip, { ...trip, id: 'other' }]) await expect(cloudTrips.saveTrip(value)).rejects.toThrow('offline');
+  disk.set('roadmetrics:active:v1:owner:driver', JSON.stringify(trip));
+  disk.set('roadmetrics:pending:v1:other-account:trip', JSON.stringify({ ownerId: 'other-account', trip }));
+  jest.mocked(remoteTrips.saveTrip).mockImplementation(async value => {
+    if (value.id === 'trip') throw new DeletedTripError();
+    throw Error('offline');
+  });
+  expect(await retryPendingTrips()).toEqual({ saved: 0, failed: 1, deletedIds: ['trip'] });
+  expect((await listPendingTrips()).map(value => value.id)).toEqual(['other']);
+  expect(disk.has('roadmetrics:active:v1:owner:driver')).toBe(false);
+  expect(disk.has('roadmetrics:pending:v1:other-account:trip')).toBe(true);
+  await expect(cloudTrips.saveTrip(trip)).rejects.toThrow('deleted');
+  expect(remoteTrips.deleteTrip).not.toHaveBeenCalled();
+});
+
+test('permanent rejection keeps a newer recording checkpoint and transient errors retain drafts', async () => {
+  await expect(cloudTrips.saveTrip(trip)).rejects.toThrow('offline');
+  const newer = JSON.stringify({ ...trip, id: 'new-recording', endedAt: null });
+  disk.set('roadmetrics:active:v1:owner:driver', newer);
+  jest.mocked(remoteTrips.saveTrip).mockRejectedValue(new DeletedTripError());
+  expect(await retryPendingTrips()).toEqual({ saved: 0, failed: 0, deletedIds: ['trip'] });
+  expect(disk.get('roadmetrics:active:v1:owner:driver')).toBe(newer);
+  expect(await listPendingTrips()).toEqual([]);
+});
+
+test('checkpoint cleanup failure retains the rejected draft for retry', async () => {
+  await expect(cloudTrips.saveTrip(trip)).rejects.toThrow('offline');
+  disk.set('roadmetrics:active:v1:owner:driver', JSON.stringify(trip));
+  jest.mocked(remoteTrips.saveTrip).mockRejectedValue(new DeletedTripError());
+  jest.mocked(AsyncStorage.removeItem).mockRejectedValueOnce(Error('disk unavailable'));
+  expect(await retryPendingTrips()).toEqual({ saved: 0, failed: 1 });
+  expect((await listPendingTrips()).length).toBe(1);
+  expect(await retryPendingTrips()).toEqual({ saved: 0, failed: 0, deletedIds: ['trip'] });
+  expect(await listPendingTrips()).toEqual([]);
+});
+
+
+test('retry finishes cleanup when a deletion marker persisted but removing its draft failed', async () => {
+  await expect(cloudTrips.saveTrip(trip)).rejects.toThrow('offline');
+  jest.mocked(remoteTrips.saveTrip).mockRejectedValue(new DeletedTripError());
+  jest.mocked(AsyncStorage.removeItem).mockRejectedValueOnce(Error('disk unavailable'));
+  expect(await retryPendingTrips()).toEqual({ saved: 0, failed: 1 });
+  expect((await listPendingTrips()).length).toBe(1);
+  jest.mocked(remoteTrips.saveTrip).mockClear();
+  expect(await retryPendingTrips()).toEqual({ saved: 0, failed: 0, deletedIds: ['trip'] });
+  expect(await listPendingTrips()).toEqual([]);
+  expect(remoteTrips.saveTrip).not.toHaveBeenCalled();
 });

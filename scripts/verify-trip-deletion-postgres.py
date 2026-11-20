@@ -132,6 +132,37 @@ try:
             if process is not None and process.poll() is None:
                 if process.stdin: process.stdin.close()
                 process.kill(); process.wait()
+    RACE = '00000000-0000-4000-8000-000000000409'
+    sql(actor(OWNER) + f'SELECT public.save_trip({quoted(trip(RACE))});')
+    # Both requests miss the initial marker. The second must succeed after waiting.
+    base = ['docker', 'exec', '-i', CONTAINER, 'psql', '-X', '-qAt', '-v', 'ON_ERROR_STOP=1', '-U', 'postgres', '-d', DATABASE]
+    deletion = subprocess.Popen(base, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding='utf-8')
+    saving = None
+    try:
+        deletion.stdin.write(actor(OWNER) + f"BEGIN; SET LOCAL idle_in_transaction_session_timeout='20s'; SELECT public.delete_trip('{PROFILE}','{RACE}'); SELECT pg_advisory_xact_lock(1090409);\n")
+        deletion.stdin.flush()
+        deadline = time.monotonic() + 12
+        while sql("SELECT EXISTS(SELECT 1 FROM pg_locks WHERE locktype='advisory' AND objid=1090409 AND granted);").stdout.strip() != 't':
+            assert time.monotonic() < deadline, 'Delete barrier timed out'
+            time.sleep(0.1)
+        saving = subprocess.Popen(base, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding='utf-8')
+        saving.stdin.write(actor(OWNER) + f"SET application_name='task109_second_delete'; SET statement_timeout='15s'; SELECT public.delete_trip('{PROFILE}','{RACE}');\n")
+        saving.stdin.close(); saving.stdin = None
+        deadline = time.monotonic() + 12
+        while sql("SELECT EXISTS(SELECT 1 FROM pg_stat_activity WHERE application_name='task109_second_delete' AND wait_event_type='Lock');").stdout.strip() != 't':
+            assert time.monotonic() < deadline, 'Second delete did not wait on DELETE'
+            time.sleep(0.1)
+        deletion.stdin.write('COMMIT;\n'); deletion.stdin.close(); deletion.stdin = None
+        _, err = deletion.communicate(timeout=20); assert deletion.returncode == 0, err
+        _, err = saving.communicate(timeout=20)
+        assert saving.returncode == 0, err
+        sql(actor(OWNER) + f"DO $$ BEGIN ASSERT NOT EXISTS (SELECT 1 FROM public.trips WHERE id='{RACE}'); ASSERT NOT EXISTS (SELECT 1 FROM public.readings WHERE trip_id='{RACE}'); END $$;")
+        print('PASS: real concurrent DELETE/DELETE requests both succeed', flush=True)
+    finally:
+        for process in [deletion, saving]:
+            if process is not None and process.poll() is None:
+                if process.stdin: process.stdin.close()
+                process.kill(); process.wait()
     print('PASS: isolated PostgreSQL migration and ownership checks complete; no hosted project was changed', flush=True)
 finally:
     sql(f'DROP DATABASE {DATABASE} WITH (FORCE);', 'postgres')

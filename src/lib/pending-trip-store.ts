@@ -30,7 +30,19 @@ export function createPendingTripStore(
     const next = previous.catch(() => undefined).then(async () => {
       // Skip snapshots replaced or saved while waiting to upload.
       const current = await run(async () => {
-        if (await storage.getItem(deletedKey(ownerId, entry.trip.id))) return null;
+        const deleted = await storage.getItem(deletedKey(ownerId, entry.trip.id));
+        if (deleted) {
+          if (JSON.parse(deleted).driverProfileId === entry.trip.driverProfileId) {
+            const raw = await storage.getItem(itemKey);
+            if (raw) {
+              const current = JSON.parse(raw) as Entry;
+              if (current.ownerId === ownerId && current.trip?.id === entry.trip.id
+                && current.trip.driverProfileId === entry.trip.driverProfileId) await storage.removeItem(itemKey);
+            }
+            throw new DeletedTripError();
+          }
+          return null;
+        }
         return storage.getItem(itemKey);
       });
       if (current !== raw) return false;
@@ -104,18 +116,21 @@ export function createPendingTripStore(
         }
       });
     },
-    retry(ownerId: string): Promise<{ saved: number; failed: number }> {
+    retry(ownerId: string): Promise<{ saved: number; failed: number; deletedIds?: string[] }> {
       return run(() => entries(ownerId)).then(async queued => {
         let saved = 0;
         let failed = 0;
+        const deletedIds: string[] = [];
         for (const entry of queued) {
           try {
             if (await upload(ownerId, entry, JSON.stringify(entry))) saved++;
-          } catch {
-            failed++;
+          } catch (error) {
+            // Permanent deletion was cleaned by the sender; it is not a failed save.
+            if (error instanceof DeletedTripError) deletedIds.push(entry.trip.id);
+            else failed++;
           }
         }
-        return { saved, failed };
+        return { saved, failed, ...(deletedIds.length ? { deletedIds } : {}) };
       });
     },
   };

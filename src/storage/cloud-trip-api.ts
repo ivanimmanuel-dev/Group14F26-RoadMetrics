@@ -1,3 +1,4 @@
+import { DeletedTripError } from '@/lib/pending-trip-store';
 import { supabase } from '@/lib/supabase';
 import { SavedTripNotFoundError } from '@/lib/local-trip-store';
 import type { Trip, TripSample } from '@/types/trip';
@@ -67,6 +68,9 @@ export const cloudTrips = {
   },
   async saveTrip(trip: Trip): Promise<void> {
     const { error } = await supabase.rpc('save_trip', { payload: trip });
+    if (error?.code === 'PT410' && error.message === 'This trip was deleted and cannot be saved again.') {
+      throw new DeletedTripError();
+    }
     if (error) throw error;
   },
 

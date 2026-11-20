@@ -46,7 +46,7 @@ RETURNS trigger LANGUAGE plpgsql VOLATILE SECURITY INVOKER SET search_path = '' 
 BEGIN
   IF EXISTS (SELECT 1 FROM roadmetrics_private.deleted_trips d
     WHERE d.account_id = (SELECT auth.uid()) AND d.trip_id = NEW.id) THEN
-    RAISE EXCEPTION 'This trip was deleted and cannot be saved again.' USING ERRCODE = 'P0001';
+    RAISE EXCEPTION 'This trip was deleted and cannot be saved again.' USING ERRCODE = 'PT410';
   END IF;
   RETURN NEW;
 END;
@@ -82,6 +82,11 @@ BEGIN
       AND p.id = t.driver_profile_id AND p.account_id = (SELECT auth.uid());
   GET DIAGNOSTICS deleted_count = ROW_COUNT;
   IF deleted_count <> 1 THEN
+    -- A concurrent delete may have committed after our first marker check.
+    IF EXISTS (SELECT 1 FROM roadmetrics_private.deleted_trips d
+      WHERE d.account_id = (SELECT auth.uid()) AND d.driver_profile_id = $1 AND d.trip_id = $2) THEN
+      RETURN;
+    END IF;
     RAISE EXCEPTION 'Trip not available for deletion.' USING ERRCODE = '42501';
   END IF;
 END;

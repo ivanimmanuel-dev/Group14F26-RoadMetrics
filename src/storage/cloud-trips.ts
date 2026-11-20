@@ -1,6 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { supabase } from '@/lib/supabase';
-import { createPendingTripStore } from '@/lib/pending-trip-store';
+import { createPendingTripStore, DeletedTripError } from '@/lib/pending-trip-store';
 import { clearDeletedRecordingCheckpoint, clearSavedRecordingCheckpoint } from '@/lib/trip-recorder';
 import { cloudTrips as remoteTrips } from './cloud-trip-api';
 import { cloudTripAnalysis } from './cloud-trip-analysis';
@@ -26,7 +26,16 @@ const pending = createPendingTripStore(AsyncStorage, async (owner, trip) => {
   if (await ownerId() !== owner) {
     throw new Error('Sign in to the account that owns this pending trip.');
   }
-  await remoteTrips.saveTrip(trip);
+  try { await remoteTrips.saveTrip(trip); }
+  catch (error) {
+    if (error instanceof DeletedTripError) {
+      // Another device deleted this trip. This response is permanent, not offline.
+      // Clear the checkpoint first so a disk failure retains a retryable draft.
+      await clearDeletedRecordingCheckpoint(AsyncStorage, owner, trip.driverProfileId, trip.id);
+      await pending.markDeleted(owner, trip.driverProfileId, trip.id);
+    }
+    throw error;
+  }
   void savedTripAnalysis.enqueue(trip.driverProfileId, trip.id);
   await clearSavedRecordingCheckpoint(AsyncStorage, owner, trip);
 });
