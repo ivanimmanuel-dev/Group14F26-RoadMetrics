@@ -1,3 +1,4 @@
+import AnalysisReportSync from './analysis-report-sync';
 import { useEffect, useState, type ReactNode } from 'react';
 import {
   ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View,
@@ -101,6 +102,7 @@ export default function AuthGate({ children }: { children: ReactNode }) {
     }
     return (
       <View key={userId} style={styles.signedIn}>
+        <AnalysisReportSync />
         <Pressable accessibilityRole="button" onPress={logout} style={styles.signOut}>
           <Text style={styles.signOutText}>Sign out</Text>
         </Pressable>

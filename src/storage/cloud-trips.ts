@@ -1,3 +1,4 @@
+import { analysisAttemptReports, retryAnalysisAttemptReports } from './cloud-analysis-attempts';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { supabase } from '@/lib/supabase';
 import { createPendingTripStore } from '@/lib/pending-trip-store';
@@ -19,6 +20,7 @@ async function ownerId(): Promise<string> {
 
 export const savedTripAnalysis = createSavedTripAnalysisQueue({
   getTrip: remoteTrips.getTrip,
+  beginAttempt: analysisAttemptReports.begin,
   replaceAnalysis: cloudTripAnalysis.replaceAnalysis,
 });
 
@@ -49,7 +51,11 @@ export async function listPendingTrips() {
   return pending.list(await ownerId());
 }
 export async function retryPendingTrips() {
-  try { return await pending.retry(await ownerId()); }
+  try {
+    const result = await pending.retry(await ownerId());
+    void retryAnalysisAttemptReports().catch(() => undefined);
+    return result;
+  }
   finally { notify(); }
 }
 export function subscribePending(listener: () => void) {
