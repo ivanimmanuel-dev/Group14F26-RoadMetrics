@@ -1,7 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { supabase } from '@/lib/supabase';
-import { createPendingTripStore } from '@/lib/pending-trip-store';
-import { clearSavedRecordingCheckpoint } from '@/lib/trip-recorder';
+import { createPendingTripStore, DeletedTripError } from '@/lib/pending-trip-store';
+import { clearDeletedRecordingCheckpoint, clearSavedRecordingCheckpoint } from '@/lib/trip-recorder';
 import { cloudTrips as remoteTrips } from './cloud-trip-api';
 import { cloudTripAnalysis } from './cloud-trip-analysis';
 import { createSavedTripAnalysisQueue } from './saved-trip-analysis';
@@ -26,13 +26,33 @@ const pending = createPendingTripStore(AsyncStorage, async (owner, trip) => {
   if (await ownerId() !== owner) {
     throw new Error('Sign in to the account that owns this pending trip.');
   }
-  await remoteTrips.saveTrip(trip);
+  try { await remoteTrips.saveTrip(trip); }
+  catch (error) {
+    if (error instanceof DeletedTripError) {
+      // Another device deleted this trip. This response is permanent, not offline.
+      // Clear the checkpoint first so a disk failure retains a retryable draft.
+      await clearDeletedRecordingCheckpoint(AsyncStorage, owner, trip.driverProfileId, trip.id);
+      await pending.markDeleted(owner, trip.driverProfileId, trip.id);
+    }
+    throw error;
+  }
   void savedTripAnalysis.enqueue(trip.driverProfileId, trip.id);
   await clearSavedRecordingCheckpoint(AsyncStorage, owner, trip);
 });
 
 export const cloudTrips = {
   ...remoteTrips,
+  async deleteTrip(driverProfileId: string, tripId: string, expectedOwnerId?: string): Promise<void> {
+    try {
+      const owner = await ownerId();
+      if (expectedOwnerId !== undefined && owner !== expectedOwnerId) {
+        throw new Error('Sign in to the account that owns this trip.');
+      }
+      await remoteTrips.deleteTrip(driverProfileId, tripId);
+      await pending.markDeleted(owner, driverProfileId, tripId);
+      await clearDeletedRecordingCheckpoint(AsyncStorage, owner, driverProfileId, tripId);
+    } finally { notify(); }
+  },
   async saveTrip(trip: Trip, expectedOwnerId?: string): Promise<void> {
     try {
       const owner = await ownerId();

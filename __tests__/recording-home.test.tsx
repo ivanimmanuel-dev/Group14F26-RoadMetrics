@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react-native';
 import * as Location from 'expo-location';
 import HomeScreen from '../src/app/index';
+import { DeletedTripError } from '@/lib/pending-trip-store';
 import { cloudTrips } from '@/storage/cloud-trips';
 
 jest.mock('expo-router', () => ({
@@ -82,4 +83,20 @@ test('successful pending retry changes Home from Save failed to Trip saved', asy
   await fireEvent.press(screen.getByText('Retry pending saves'));
   expect(await screen.findByText('Trip saved')).toBeTruthy();
   expect(screen.getByText('Start Trip')).toBeEnabled();
+});
+
+
+test('Home Retry Save explains permanent deletion and enables a new recording', async () => {
+  watch.mockResolvedValue({ remove: jest.fn() });
+  jest.mocked(cloudTrips.saveTrip).mockRejectedValueOnce(Error('offline')).mockRejectedValueOnce(new DeletedTripError());
+  await render(<HomeScreen />); await screen.findByText('No active trip');
+  await fireEvent.press(screen.getByText('Start Trip')); await screen.findByText('Trip in progress');
+  await fireEvent.press(screen.getByText('End Trip')); await screen.findByText('Save failed');
+  await fireEvent.press(screen.getByText('Retry Save'));
+  expect(await screen.findByText('This trip was deleted. You can start a new recording.')).toBeTruthy();
+  expect(screen.getByText('No active trip')).toBeTruthy();
+  expect(screen.getByText('Start Trip')).toBeEnabled();
+  expect(screen.queryByText('Retry Save')).toBeNull();
+  await fireEvent.press(screen.getByText('Start Trip'));
+  expect(await screen.findByText('Trip in progress')).toBeTruthy();
 });

@@ -35,3 +35,16 @@ test('a failed retry leaves the recorder acknowledgement untouched', async () =>
   expect(onSynced).not.toHaveBeenCalled();
   expect(await screen.findByText(/1 trip\(s\) still pending/)).toBeTruthy();
 });
+
+
+test('a remotely deleted draft is removed without acknowledging it as a saved trip', async () => {
+  list.mockResolvedValueOnce([trip('deleted')]).mockResolvedValueOnce([trip('deleted')]).mockResolvedValueOnce([]);
+  retry.mockResolvedValue({ saved: 0, failed: 0, deletedIds: ['deleted'] });
+  const onSynced = jest.fn();
+  await render(<PendingTripSaves onSynced={onSynced} />);
+  await screen.findByText(/1 trip\(s\) waiting/);
+  await fireEvent.press(screen.getByText('Retry pending saves'));
+  expect(onSynced).not.toHaveBeenCalled();
+  expect(await screen.findByText('Trips deleted on another device were removed from pending saves.')).toBeTruthy();
+  expect(screen.queryByText('Retry pending saves')).toBeNull();
+});

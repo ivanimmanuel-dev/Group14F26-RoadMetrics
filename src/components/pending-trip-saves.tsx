@@ -33,12 +33,14 @@ export default function PendingTripSaves({ onSynced }: { onSynced?: (tripIds: re
       const result = await retryPendingTrips();
       const remaining = await listPendingTrips();
       const remainingIds = new Set(remaining.map(trip => trip.id));
-      const savedIds = before.filter(trip => !remainingIds.has(trip.id)).map(trip => trip.id);
+      const savedIds = before.filter(trip => !remainingIds.has(trip.id) && !result.deletedIds?.includes(trip.id)).map(trip => trip.id);
       setTrips(remaining);
       if (savedIds.length) await onSynced?.(savedIds);
       setMessage(result.failed
         ? `${result.failed} trip(s) still pending. Check your connection and retry.`
-        : 'Pending trips saved.');
+        : result.deletedIds?.length
+          ? 'Trips deleted on another device were removed from pending saves.'
+          : 'Pending trips saved.');
     } catch (error) { setMessage(errorText(error)); }
     finally { setBusy(false); }
   }

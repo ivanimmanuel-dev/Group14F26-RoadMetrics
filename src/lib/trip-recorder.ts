@@ -1,3 +1,4 @@
+import { DeletedTripError } from './pending-trip-store.ts';
 import type { Trip, TripSample } from '../types/trip';
 import { validateTripQuality } from './trip-quality.ts';
 
@@ -48,6 +49,27 @@ export async function clearSavedRecordingCheckpoint(
     const lock = profileLocks.get(lockKey);
     if (lock?.tripId === trip.id && lock.endedAt !== null && lock.endedAt === trip.endedAt
       && ['saving', 'save-failed'].includes(lock.phase)) {
+      profileLocks.delete(lockKey);
+    }
+  });
+  checkpointWrites.set(itemKey, next);
+  try { await next; }
+  finally { if (checkpointWrites.get(itemKey) === next) checkpointWrites.delete(itemKey); }
+}
+
+export async function clearDeletedRecordingCheckpoint(
+  storage: Dependencies['storage'], ownerId: string, driverProfileId: string, tripId: string,
+) {
+  const itemKey = `roadmetrics:active:v1:${ownerId}:${driverProfileId}`;
+  const next = (checkpointWrites.get(itemKey) ?? Promise.resolve()).catch(() => undefined).then(async () => {
+    const raw = await storage.getItem(itemKey);
+    if (raw) {
+      const current = JSON.parse(raw) as Trip;
+      if (current.id !== tripId || current.driverProfileId !== driverProfileId || current.endedAt === null) return;
+      await storage.removeItem(itemKey);
+    }
+    const lockKey = `${ownerId}:${driverProfileId}`, lock = profileLocks.get(lockKey);
+    if (lock?.tripId === tripId && lock.endedAt !== null && ['saving', 'save-failed'].includes(lock.phase)) {
       profileLocks.delete(lockKey);
     }
   });
@@ -230,6 +252,19 @@ export function createTripRecorder(deps: Dependencies) {
         emit({ trip: saved, phase: 'saved', message: 'Trip saved. Open Trips to review it.' });
         return saved;
       } catch (error) {
+        if (error instanceof DeletedTripError && profile) {
+          try {
+            await clearDeletedRecordingCheckpoint(deps.storage, profile.account_id, completed.driverProfileId, completed.id);
+            if (!disposed) emit({ trip: null, phase: 'idle',
+              message: 'This trip was deleted. You can start a new recording.' });
+            return null;
+          } catch (cleanupError) {
+            // Keep an in-memory retry, but never recreate a deleted checkpoint.
+            if (!disposed) emit({ trip: { ...completed, status: 'save-failed' }, phase: 'save-failed',
+              message: `This trip was deleted. Retry to finish device cleanup. ${errorText(cleanupError)}` });
+            return null;
+          }
+        }
         const failed: Trip = { ...completed, status: 'save-failed' };
         emit({ trip: failed, phase: 'save-failed', message: `Save failed. Retry uses the same trip. ${errorText(error)}` });
         try { await write(failed); } catch { emit({ message: `${state.message} Device storage also failed; keep this screen open.` }); }
