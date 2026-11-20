@@ -8,6 +8,7 @@ export default function TripsLayout() {
     <Stack screenOptions={{ contentStyle: { backgroundColor: Palette.background } }}>
       <Stack.Screen name="index" options={{ headerShown: false }} />
       <Stack.Screen name="profiles" options={{ headerShown: false }} />
+      <Stack.Screen name="sharing" options={{ headerShown: false }} />
       <Stack.Screen name="progress" options={{ headerShown: false }} />
       <Stack.Screen name="[tripId]" options={{ title: 'Trip details', headerBackTitle: 'Trips' }} />
       <Stack.Screen name="analysis/[tripId]" options={{ title: 'Driving analysis', headerBackTitle: 'Trip' }} />
