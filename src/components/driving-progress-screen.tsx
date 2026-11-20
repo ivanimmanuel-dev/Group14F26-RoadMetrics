@@ -1,6 +1,6 @@
 import { useCallback, useRef, useState } from 'react';
 import { Link, useFocusEffect } from 'expo-router';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Keyboard, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSelectedDriverProfile } from './driver-profile-context';
 import { ScreenSafeArea } from './screen-safe-area';
 import { MinTouchTarget, Palette, Radius } from '@/constants/palette';
@@ -22,11 +22,11 @@ export default function DrivingProgressScreen() {
   const [validation, setValidation] = useState('');
   const [revision, setRevision] = useState(0);
   function apply() {
-    try { progressPeriods(draft); setValidation(''); setDates({ ...draft }); setRevision(value => value + 1); }
+    try { progressPeriods(draft); Keyboard.dismiss(); setValidation(''); setDates({ ...draft }); setRevision(value => value + 1); }
     catch (error) { setValidation(error instanceof Error ? error.message : 'Check the selected dates.'); }
   }
   return <ScreenSafeArea style={styles.screen}>
-    <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+    <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="always">
       <Link href="/" style={styles.link}>Back to Home</Link>
       <Link href="/trips" style={styles.link}>Back to Trips</Link>
       <Text accessibilityRole="header" style={styles.title}>Driving progress</Text>
@@ -35,12 +35,16 @@ export default function DrivingProgressScreen() {
       <Text>Start date</Text>
       <TextInput accessibilityLabel="Progress start date" value={draft.startDate} autoCapitalize="none"
         placeholder="YYYY-MM-DD" placeholderTextColor={Palette.textSecondary} style={styles.input}
-        onChangeText={startDate => setDraft(value => ({ ...value, startDate }))} />
+        onChangeText={startDate => setDraft(value => ({ ...value, startDate }))}
+        returnKeyType="done" onSubmitEditing={apply} />
       <Text>End date</Text>
       <TextInput accessibilityLabel="Progress end date" value={draft.endDate} autoCapitalize="none"
         placeholder="YYYY-MM-DD" placeholderTextColor={Palette.textSecondary} style={styles.input}
-        onChangeText={endDate => setDraft(value => ({ ...value, endDate }))} />
+        onChangeText={endDate => setDraft(value => ({ ...value, endDate }))}
+        returnKeyType="done" onSubmitEditing={apply} />
       <Pressable accessibilityRole="button" style={styles.button} onPress={apply}><Text>Show progress</Text></Pressable>
+      {(draft.startDate !== dates.startDate || draft.endDate !== dates.endDate) &&
+        <Text accessibilityLiveRegion="polite">Dates changed. Tap Show progress or Done to apply them.</Text>}
       {!!validation && <Text accessibilityRole="alert" style={styles.error}>{validation}</Text>}
       <DriverProgress key={`${profile.account_id}:${profile.id}:${dates.startDate}:${dates.endDate}:${revision}`}
         profile={profile} dates={dates} />
