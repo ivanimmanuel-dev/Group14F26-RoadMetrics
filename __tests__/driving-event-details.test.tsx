@@ -6,6 +6,7 @@ import { cloudTripAnalysis } from '@/storage/cloud-trip-analysis';
 import { cloudTrips } from '@/storage/cloud-trips';
 
 jest.mock('expo-router', () => ({
+  useFocusEffect: (callback: () => (() => void)) => require('react').useEffect(callback, [callback]),
   useLocalSearchParams: () => ({ tripId: 'trip', driverProfileId: 'driver' }),
 }));
 jest.mock('@/components/screen-safe-area', () => ({

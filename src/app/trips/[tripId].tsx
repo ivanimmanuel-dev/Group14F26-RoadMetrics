@@ -1,7 +1,8 @@
-import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { useCallback, useState } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
+import DeleteTripControl from '@/components/trips/delete-trip-control';
 import { ScreenSafeArea } from '@/components/screen-safe-area';
 import RouteMap from '@/components/trips/route-map';
 import { TripAnalysisStatus } from '@/components/trips/trip-analysis-status';
@@ -41,15 +42,18 @@ function SavedTripDetails({ tripId, profileId }: { tripId: string; profileId: st
   const [state, setState] = useState<ScreenState>({ kind: 'loading' });
   const [attempt, setAttempt] = useState(0);
 
-  useEffect(() => {
+  useFocusEffect(useCallback(() => {
     let active = true;
+    setState({ kind: 'loading' });
     loadTripWithStatistics(cloudTrips.getTrip, profileId, tripId)
       .then(result => { if (active) setState({ kind: 'ready', result }); })
       .catch(error => {
         if (active) setState({ kind: error instanceof SavedTripNotFoundError ? 'missing' : 'error' });
       });
-    return () => { active = false; };
-  }, [profileId, tripId, attempt]);
+    return () => { active = false; setState({ kind: 'loading' }); };
+  // Retry changes the callback so the focused screen starts a new load.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [profileId, tripId, attempt]));
 
   function retry() {
     setState({ kind: 'loading' });
@@ -75,7 +79,13 @@ function SavedTripDetails({ tripId, profileId }: { tripId: string; profileId: st
             onAction={retry}
           />
         ) : null}
-        {state.kind === 'ready' ? <TripDetails result={state.result} /> : null}
+        {state.kind === 'ready' ? <>
+          <TripDetails result={state.result} />
+          <DeleteTripControl trip={state.result.trip} onDeleted={() => {
+            setState({ kind: 'missing' });
+            router.replace('/trips');
+          }} />
+        </> : null}
       </ScrollView>
     </ScreenSafeArea>
   );
