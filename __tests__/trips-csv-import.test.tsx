@@ -12,11 +12,11 @@ jest.mock('@/components/screen-safe-area', () => ({ ScreenSafeArea: ({ children 
 jest.mock('@/components/pending-trip-saves', () => ({ __esModule: true, default: () => null }));
 // The default profile deliberately differs from the selected profile.
 jest.mock('@/lib/auth', () => ({ getCurrentDriverProfile: jest.fn(async () => ({ id: 'default-driver', account_id: 'owner', display_name: 'Default' })) }));
-jest.mock('@/storage/cloud-trips', () => ({ cloudTrips: { saveTrip: jest.fn(), listTrips: jest.fn() } }));
+jest.mock('@/storage/cloud-trips', () => ({ cloudTrips: { saveTrip: jest.fn(), listTripSummaries: jest.fn() } }));
 jest.mock('expo-crypto', () => ({ randomUUID: () => '00000000-0000-4000-8000-000000000077' }));
 jest.mock('@react-native-async-storage/async-storage', () => ({ getItem: jest.fn(async () => null), setItem: jest.fn(async () => undefined) }));
 const selected = { id: '00000000-0000-4000-8000-000000000002', account_id: 'owner', display_name: 'Selected driver' };
-const list = jest.mocked(cloudTrips.listTrips), save = jest.mocked(cloudTrips.saveTrip);
+const list = jest.mocked(cloudTrips.listTripSummaries), save = jest.mocked(cloudTrips.saveTrip);
 jest.setTimeout(120_000);
 beforeEach(() => { jest.clearAllMocks(); list.mockResolvedValue([]); save.mockResolvedValue(undefined); });
 afterEach(async () => { await cleanup(); });
@@ -44,4 +44,21 @@ test('a refresh failure reaches the importer while preserving successful-save st
   expect(screen.getByText('Trips could not be loaded')).toBeTruthy();
   expect(save).toHaveBeenCalledTimes(1);
   expect(screen.queryByText(/CSV test trip could not be saved/)).toBeNull();
+});
+
+test('history shows a saved score, insufficient data, and missing analysis separately', async () => {
+  const savedTrip = createCsvTestTrip({ id: 'scored', driverProfileId: selected.id });
+  list.mockResolvedValue([
+    { ...savedTrip, analysis: { status: 'complete', score: 0 } },
+    { ...savedTrip, id: 'insufficient', analysis: { status: 'insufficient-data', score: null } },
+    { ...savedTrip, id: 'missing', analysis: null },
+  ]);
+
+  await render(<DriverProfileProvider value={selected}><TripsScreen /></DriverProfileProvider>);
+
+  expect(await screen.findByText('Analysis complete')).toBeTruthy();
+  expect(screen.getByText('0')).toBeTruthy();
+  expect(screen.getByText('Insufficient data for a score')).toBeTruthy();
+  expect(screen.getByText('No saved analysis')).toBeTruthy();
+  expect(screen.getAllByText('--')).toHaveLength(2);
 });

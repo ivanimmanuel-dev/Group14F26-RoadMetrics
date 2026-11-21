@@ -1,6 +1,11 @@
 import { formatMonthYear, parseTimestamp } from '@/lib/trip-format';
 import { calculateTripStatistics } from '@/lib/trip-statistics';
+import type { TripAnalysis } from '@/types/driving-analysis';
 import type { Trip, TripSource, TripStatus } from '@/types/trip';
+
+export type TripHistoryEntry = Pick<Trip, 'id' | 'startedAt' | 'endedAt' | 'source' | 'status' | 'isExample'> & {
+  analysis?: Pick<TripAnalysis, 'status' | 'score'> | null;
+};
 
 export interface TripHistoryRow {
   id: string;
@@ -10,7 +15,7 @@ export interface TripHistoryRow {
   source: TripSource;
   status: TripStatus;
   isExample?: boolean;
-  // Saved trips have no analysis yet, so this stays null.
+  analysisStatus: TripAnalysis['status'] | 'missing';
   score: number | null;
 }
 
@@ -35,17 +40,18 @@ function startTime(row: TripHistoryRow): number {
 }
 
 // Newest first. A trip id appears once even if it is passed in twice.
-export function buildTripHistory(trips: readonly Trip[]): TripHistoryRow[] {
+export function buildTripHistory(trips: readonly TripHistoryEntry[]): TripHistoryRow[] {
   const byId = new Map(trips.map(trip => [trip.id, trip]));
   const rows = [...byId.values()].map((trip): TripHistoryRow => ({
     id: trip.id,
     title: trip.isExample ? 'Example trip' : tripTitle(trip.startedAt),
     startedAt: trip.startedAt,
-    durationSeconds: calculateTripStatistics(trip).durationSeconds,
+    durationSeconds: calculateTripStatistics({ ...trip, samples: [] }).durationSeconds,
     source: trip.source,
     status: trip.status,
     isExample: trip.isExample === true,
-    score: null,
+    analysisStatus: trip.analysis?.status ?? 'missing',
+    score: trip.analysis?.score ?? null,
   }));
   return rows.sort((a, b) => startTime(b) - startTime(a));
 }
@@ -66,7 +72,7 @@ export function groupByMonth(rows: readonly TripHistoryRow[]): TripHistoryGroup[
 }
 
 export async function loadTripHistory(
-  listTrips: (driverProfileId: string) => Promise<readonly Trip[]>,
+  listTrips: (driverProfileId: string) => Promise<readonly TripHistoryEntry[]>,
   driverProfileId: string,
 ): Promise<TripHistoryRow[]> {
   return buildTripHistory(await listTrips(driverProfileId));

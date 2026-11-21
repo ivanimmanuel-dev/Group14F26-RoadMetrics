@@ -2,6 +2,7 @@ import { DeletedTripError } from '@/lib/pending-trip-store';
 import { supabase } from '@/lib/supabase';
 import { SavedTripNotFoundError } from '@/lib/local-trip-store';
 import type { Trip, TripSample } from '@/types/trip';
+import type { TripHistoryEntry } from '@/lib/trip-history';
 
 type TripRow = {
   id: string;
@@ -12,6 +13,10 @@ type TripRow = {
   status: Trip['status'];
   is_example: boolean;
   interruptions: Trip['interruptions'];
+};
+
+type HistoryRow = Pick<TripRow, 'id' | 'started_at' | 'ended_at' | 'source' | 'status' | 'is_example'> & {
+  trip_analysis: TripHistoryEntry['analysis'];
 };
 
 type ReadingRow = {
@@ -74,19 +79,28 @@ export const cloudTrips = {
     if (error) throw error;
   },
 
-  async listTrips(driverProfileId: string): Promise<Trip[]> {
-    const trips: Trip[] = [];
+  async listTripSummaries(driverProfileId: string): Promise<TripHistoryEntry[]> {
+    const trips: TripHistoryEntry[] = [];
     for (let offset = 0; ; offset += 100) {
       const { data, error } = await supabase
         .from('trips')
-        .select('*')
+        .select('id, started_at, ended_at, source, status, is_example, trip_analysis(status, score)')
         .eq('driver_profile_id', driverProfileId)
         .order('started_at', { ascending: false, nullsFirst: false })
         .order('id')
-        .range(offset, offset + 99);
+        .range(offset, offset + 99)
+        .overrideTypes<HistoryRow[], { merge: false }>();
       if (error) throw error;
-      const rows = (data ?? []) as TripRow[];
-      trips.push(...await Promise.all(rows.map(readTrip)));
+      const rows = data ?? [];
+      trips.push(...rows.map(row => ({
+        id: row.id,
+        startedAt: row.started_at,
+        endedAt: row.ended_at,
+        source: row.source,
+        status: row.status,
+        isExample: row.is_example,
+        analysis: row.trip_analysis,
+      })));
       if (rows.length < 100) break;
     }
     return trips;

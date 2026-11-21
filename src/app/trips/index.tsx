@@ -49,7 +49,7 @@ function SelectedDriverTrips({ profile }: { profile: DriverProfile }) {
   // Every load replaces the list, so a trip can never show up twice after a refresh.
   const load = useCallback(async (propagateError = false) => {
     try {
-      setState({ kind: 'ready', rows: await loadTripHistory(cloudTrips.listTrips, profile.id) });
+      setState({ kind: 'ready', rows: await loadTripHistory(cloudTrips.listTripSummaries, profile.id) });
     } catch (error) {
       setState({ kind: 'error' });
       if (propagateError) throw error;
@@ -161,8 +161,13 @@ function SelectedDriverTrips({ profile }: { profile: DriverProfile }) {
   );
 }
 
+const analysisLabels: Record<TripHistoryRow['analysisStatus'], string> = {
+  complete: 'Analysis complete',
+  'insufficient-data': 'Insufficient data for a score',
+  missing: 'No saved analysis',
+};
+
 function TripRow({ row, onPress }: { row: TripHistoryRow; onPress: () => void }) {
-  const analysis = row.score === null ? 'Analysis unavailable' : 'Analysis complete';
 
   return (
     <Pressable
@@ -179,7 +184,7 @@ function TripRow({ row, onPress }: { row: TripHistoryRow; onPress: () => void })
           <Text style={styles.chip}>{sourceLabel(row.source)}</Text>
           {row.isExample && row.source === 'csv' ? <Text style={styles.chip}>Imported test data</Text> : null}
           {row.status !== 'saved' ? <Text style={[styles.chip, styles.chipWarn]}>{statusLabel(row.status)}</Text> : null}
-          <Text style={styles.chip}>{analysis}</Text>
+          <Text style={styles.chip}>{analysisLabels[row.analysisStatus]}</Text>
         </View>
       </View>
       <View style={styles.score}>
