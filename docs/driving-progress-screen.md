@@ -26,3 +26,7 @@ an account/profile change. This PR builds on the calculation service in PR #32;
 target that branch until #32 merges. AB#107 remains the broader saved-result
 verification task and AB#108 must record the actual phone walkthrough. Neither
 is marked complete by these component tests.
+
+## Phone date submission follow-up (AB#108)
+
+The iPhone walkthrough showed edited November 1–19 fields while the applied result still displayed the default November 13–19 period. The form now forwards keyboard-visible taps to its controls, dismisses the keyboard on valid submission, supports Done on either date field, and identifies unapplied edits. Six screen tests pass, including the exact November 1–19 keyboard submission and 19-day comparison label. This is a candidate correction for the observed native interaction; the phone retest remains required before declaring AB#108 passed.

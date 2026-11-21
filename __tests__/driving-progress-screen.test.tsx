@@ -70,3 +70,15 @@ test('a late result from a previous account/driver cannot appear after selection
   expect(screen.getByText('Driver: Other driver')).toBeTruthy();
   expect(screen.queryByText('Average score: 80.0')).toBeNull();
 });
+
+
+test('keyboard Done applies the phone test range and clears the pending-date notice', async () => {
+  await render(ui()); await screen.findByText('Average score: 80.0');
+  await fireEvent.changeText(screen.getByLabelText('Progress start date'), '2026-11-01');
+  await fireEvent.changeText(screen.getByLabelText('Progress end date'), '2026-11-19');
+  expect(screen.getByText('Dates changed. Tap Show progress or Done to apply them.')).toBeTruthy();
+  await fireEvent(screen.getByLabelText('Progress end date'), 'submitEditing', { nativeEvent: { text: '2026-11-19' } });
+  expect(await screen.findByText('2026-11-01 to 2026-11-19')).toBeTruthy();
+  expect(screen.getByText('Comparison uses the preceding 19 calendar days.')).toBeTruthy();
+  expect(screen.queryByText('Dates changed. Tap Show progress or Done to apply them.')).toBeNull();
+});
