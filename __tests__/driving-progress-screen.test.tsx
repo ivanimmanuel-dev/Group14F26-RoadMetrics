@@ -82,3 +82,20 @@ test('keyboard Done applies the phone test range and clears the pending-date not
   expect(screen.getByText('Comparison uses the preceding 19 calendar days.')).toBeTruthy();
   expect(screen.queryByText('Dates changed. Tap Show progress or Done to apply them.')).toBeNull();
 });
+
+
+test('phone progress durations are readable while stored comparison values remain exact', async () => {
+  load.mockImplementation(async (id, dates) => {
+    const result = known(id, dates);
+    result.selected.recordedDurationSeconds = 26.987000000000002;
+    result.selected.route.durationSeconds = 26.987000000000002;
+    result.selected.speed.coveredSeconds = 0;
+    return result;
+  });
+  await render(ui());
+  expect(await screen.findByText('Recorded duration: 27.0 s · Unknown duration: 0 trips')).toBeTruthy();
+  expect(screen.getByText(/27.0 s analysed/)).toBeTruthy();
+  expect(screen.getByText(/\(1 trips, 0\.0 usable seconds\)/)).toBeTruthy();
+  expect(screen.queryByText(/26.987000/)).toBeNull();
+  expect(screen.getByText('Average score change: +20.0 points')).toBeTruthy();
+});
