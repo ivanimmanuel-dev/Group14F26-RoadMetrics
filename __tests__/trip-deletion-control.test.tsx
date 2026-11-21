@@ -5,6 +5,7 @@ import { cloudTrips } from '@/storage/cloud-trips';
 import type { Trip } from '@/types/trip';
 import SavedTripScreen from '@/app/trips/[tripId]';
 import { router } from 'expo-router';
+import { SavedTripNotFoundError } from '@/lib/local-trip-store';
 
 jest.mock('@/storage/cloud-trips', () => ({ cloudTrips: { deleteTrip: jest.fn(), getTrip: jest.fn() } }));
 jest.mock('expo-router', () => ({ router: { replace: jest.fn() },
@@ -67,4 +68,13 @@ test('confirmed deletion clears the actual trip detail and returns to history', 
   expect(router.replace).toHaveBeenCalledWith('/trips');
   expect(screen.queryByText('0 readings recorded')).toBeNull();
   expect(screen.getByText('Trip not available')).toBeTruthy();
+});
+
+test('a stale direct detail link shows unavailable without a delete action', async () => {
+  jest.mocked(cloudTrips.getTrip).mockRejectedValue(new SavedTripNotFoundError());
+  await render(<DriverProfileProvider value={profile}><SavedTripScreen /></DriverProfileProvider>);
+  expect(await screen.findByText('Trip not available')).toBeTruthy();
+  expect(screen.queryByText('Delete trip')).toBeNull();
+  expect(screen.queryByText('0 readings recorded')).toBeNull();
+  expect(cloudTrips.deleteTrip).not.toHaveBeenCalled();
 });

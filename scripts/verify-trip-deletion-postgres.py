@@ -55,18 +55,30 @@ try:
       IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname='authenticated') THEN CREATE ROLE authenticated NOLOGIN; END IF;
       IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname='anon') THEN CREATE ROLE anon NOLOGIN; END IF;
     END $$;
-    CREATE SCHEMA auth; CREATE TABLE auth.users(id uuid PRIMARY KEY);
+    CREATE SCHEMA auth; CREATE TABLE auth.users(id uuid PRIMARY KEY, email text, email_confirmed_at timestamptz);
     CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE AS
       $$ SELECT nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
     GRANT USAGE ON SCHEMA auth TO authenticated, anon;
     GRANT EXECUTE ON FUNCTION auth.uid() TO authenticated, anon;''')
     for migration in sorted((ROOT / 'supabase' / 'migrations').glob('*.sql')):
         sql(migration.read_text(encoding='utf-8-sig'))
-    sql(f"INSERT INTO auth.users VALUES ('{OWNER}'), ('{OTHER}'); INSERT INTO public.accounts(id) VALUES ('{OWNER}'), ('{OTHER}'); "
+    sql(f"INSERT INTO auth.users(id) VALUES ('{OWNER}'), ('{OTHER}'); INSERT INTO public.accounts(id) VALUES ('{OWNER}'), ('{OTHER}'); "
         f"INSERT INTO public.driver_profiles(id,account_id,display_name) VALUES ('{PROFILE}','{OWNER}','Owner'), ('{FOREIGN_PROFILE}','{OTHER}','Other');")
     for identity in [TARGET, KEPT, RACE]:
         sql(actor(OWNER) + f'SELECT public.save_trip({quoted(trip(identity))}); SELECT public.replace_trip_analysis({quoted(analysis(identity))});')
+    # A real route-sharing grant still confers no deletion rights.
+    sql(f"UPDATE auth.users SET email='viewer@example.invalid', email_confirmed_at=now() WHERE id='{OTHER}';")
+    sql(actor(OWNER) + f"SELECT public.grant_viewer_access('{PROFILE}','viewer@example.invalid','summary_and_route');")
+    for identity in [TARGET, KEPT]:
+        payload = dict(id='00000000-0000-4000-8000-' + ('000000001111' if identity == TARGET else '000000001112'),
+            tripId=identity, driverProfileId=PROFILE, startedAt='2026-11-18T12:00:02Z', status='pending')
+        sql(actor(OWNER) + f'SELECT public.report_analysis_attempt({quoted(payload)});')
     sql(actor(OTHER) + f'''DO $$ BEGIN
+      ASSERT jsonb_array_length(public.list_shared_trips('{PROFILE}')->'trips')=3;
+      DELETE FROM public.trips WHERE id='{TARGET}';
+      ASSERT NOT EXISTS (SELECT 1 FROM public.trips WHERE id='{TARGET}'); -- RLS hides the foreign row.
+      ASSERT jsonb_array_length(public.list_shared_trips('{PROFILE}')->'trips')=3;
+
       BEGIN PERFORM public.delete_trip('{PROFILE}', '{TARGET}'); RAISE EXCEPTION 'Foreign deletion incorrectly succeeded';
       EXCEPTION WHEN insufficient_privilege THEN NULL; END;
       BEGIN INSERT INTO roadmetrics_private.deleted_trips VALUES ('{OTHER}','{TARGET}','{FOREIGN_PROFILE}');
@@ -85,6 +97,8 @@ try:
       ASSERT (SELECT count(*) FROM public.readings WHERE trip_id='{TARGET}')=2;
       ASSERT EXISTS (SELECT 1 FROM public.trip_analysis WHERE trip_id='{TARGET}');
       ASSERT NOT EXISTS (SELECT 1 FROM roadmetrics_private.deleted_trips WHERE trip_id='{TARGET}');
+      ASSERT EXISTS (SELECT 1 FROM public.analysis_attempts WHERE trip_id='{TARGET}');
+      ASSERT (SELECT count(*) FROM public.driving_events e JOIN public.trip_analysis a ON a.id=e.analysis_id WHERE a.trip_id='{TARGET}')=1;
     END $$;''')
     sql('DROP TRIGGER fail_test_reading_delete ON public.readings; DROP FUNCTION public.fail_test_reading_delete();')
     sql(actor(OWNER) + f'''SELECT public.delete_trip('{PROFILE}','{TARGET}'); SELECT public.delete_trip('{PROFILE}','{TARGET}');
@@ -92,10 +106,19 @@ try:
         ASSERT NOT EXISTS (SELECT 1 FROM public.trips WHERE id='{TARGET}');
         ASSERT NOT EXISTS (SELECT 1 FROM public.readings WHERE trip_id='{TARGET}');
         ASSERT NOT EXISTS (SELECT 1 FROM public.trip_analysis WHERE trip_id='{TARGET}');
+        ASSERT NOT EXISTS (SELECT 1 FROM public.analysis_attempts WHERE trip_id='{TARGET}');
+        ASSERT EXISTS (SELECT 1 FROM public.analysis_attempts WHERE trip_id='{KEPT}');
+        ASSERT EXISTS (SELECT 1 FROM public.access_grants WHERE driver_profile_id='{PROFILE}');
         ASSERT (SELECT count(*) FROM public.driving_events)=2;
         ASSERT EXISTS (SELECT 1 FROM public.trips WHERE id='{KEPT}');
         ASSERT EXISTS (SELECT 1 FROM public.driver_profiles WHERE id='{PROFILE}');
       END $$;''')
+    # Reports already in flight return false after deletion, without recreating children.
+    late_report = dict(id='00000000-0000-4000-8000-000000001111', tripId=TARGET,
+        driverProfileId=PROFILE, startedAt='2026-11-18T12:00:02Z', status='complete')
+    assert sql(actor(OWNER) + f'SELECT public.report_analysis_attempt({quoted(late_report)});').stdout.strip().endswith('f')
+    sql(actor(OTHER) + f"DO $$ BEGIN ASSERT jsonb_array_length(public.list_shared_trips('{PROFILE}')->'trips')=2; ASSERT public.get_shared_route('{PROFILE}','{TARGET}') IS NULL; END $$;")
+    print('PASS: route viewer cannot delete; attempt cascade and late report rejection preserve siblings and grants', flush=True)
     stale = sql(actor(OWNER) + f'SELECT public.save_trip({quoted(trip(TARGET))});', check=False)
     assert stale.returncode and 'deleted and cannot be saved again' in stale.stderr
     late_analysis = sql(actor(OWNER) + f'SELECT public.replace_trip_analysis({quoted(analysis(TARGET))});', check=False)
