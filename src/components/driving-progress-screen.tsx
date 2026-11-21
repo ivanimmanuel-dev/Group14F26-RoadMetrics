@@ -98,12 +98,12 @@ function Period({ title, value }: { title: string; value: Progress['selected'] }
     <Text>Scored trips: {value.scoredTripCount}</Text>
     <Text>Average score: {value.averageScore === null ? 'Unavailable' : value.averageScore.toFixed(1)}</Text>
     <Text>Missing analysis: {value.missingAnalysisTripCount} · Insufficient data: {value.insufficientTripCount} · Invalid scores: {value.invalidScoreTripCount}</Text>
-    <Text>Recorded duration: {value.recordedDurationSeconds} s · Unknown duration: {value.unknownDurationTripCount} trips</Text>
+    <Text>Recorded duration: {value.recordedDurationSeconds.toFixed(1)} s · Unknown duration: {value.unknownDurationTripCount} trips</Text>
     <Text>Events ({value.analysedTripCount} analysed trips): {value.eventCounts
       ? `${value.eventCounts.acceleration} acceleration, ${value.eventCounts.braking} braking, ${value.eventCounts['speed-threshold']} speed-threshold`
       : 'Unavailable'}</Text>
-    <Text>Route coverage: {percent(value.route.coverage)} ({value.route.tripCount} trips, {value.route.durationSeconds} s analysed)</Text>
-    <Text>Speed coverage: {percent(value.speed.coverage)} ({value.speed.tripCount} trips, {value.speed.coveredSeconds} usable seconds)</Text>
+    <Text>Route coverage: {percent(value.route.coverage)} ({value.route.tripCount} trips, {value.route.durationSeconds.toFixed(1)} s analysed)</Text>
+    <Text>Speed coverage: {percent(value.speed.coverage)} ({value.speed.tripCount} trips, {value.speed.coveredSeconds.toFixed(1)} usable seconds)</Text>
     <Text>Rule versions: {value.ruleVersions.length ? value.ruleVersions.join(', ') : 'Unavailable'}</Text>
     {value.mixedRules && <Text>Different rule settings are included in this period.</Text>}
   </View>;
