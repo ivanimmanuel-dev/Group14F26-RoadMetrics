@@ -102,6 +102,9 @@ try:
     sql(actor(1)+f"SELECT public.delete_trip('{uid(11)}','{uid(101)}');")
     value=totals();assert value['trips']==3 and value['completeAnalyses']==0
     print('PASS: retries supersede old failures; reported success is separate from saved analysis; deletion updates totals',flush=True)
+    pipeline = command(['node', '--experimental-strip-types', str(ROOT/'scripts'/'verify-staff-owner-flow.mjs')])
+    print(pipeline.stdout, end='', flush=True)
+    print('PASS: saved-trip analysis/reporting pipeline, failure/retry and offline delivery acceptance',flush=True)
     sql(f"DELETE FROM roadmetrics_private.staff_accounts WHERE account_id='{uid(3)}';")
     denied(actor(3)+"SELECT public.staff_activity_totals('2026-11-19','2026-11-19');")
     assert sql(actor(3)+'SELECT public.is_staff();').stdout.strip().endswith('f')
