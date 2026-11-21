@@ -1,3 +1,4 @@
+import StaffActivityEntry from '@/components/staff-activity-entry';
 import PendingTripSaves from '@/components/pending-trip-saves';
 import SelectedDriverCard from '@/components/selected-driver-card';
 import { useOptionalDriverProfile } from '@/components/driver-profile-context';
@@ -85,6 +86,7 @@ export default function HomeScreen() {
         <Text style={styles.title}>RoadMetrics</Text>
         <Text style={styles.subtitle}>Smart Driving Tracker</Text>
         <SelectedDriverCard />
+        <StaffActivityEntry />
         <Link href="/trips/progress" style={{ padding: 16, color: '#0f172a', fontWeight: '600' }}>View driving progress</Link>
         <View style={styles.card}>
           <Text style={styles.status}>{{

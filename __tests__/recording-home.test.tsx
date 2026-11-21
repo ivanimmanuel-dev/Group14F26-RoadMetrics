@@ -1,3 +1,4 @@
+jest.mock('@/components/staff-activity-entry', () => () => null);
 import { cleanup, fireEvent, render, screen } from '@testing-library/react-native';
 import * as Location from 'expo-location';
 import HomeScreen from '../src/app/index';
