@@ -35,6 +35,23 @@ try:
  sql(actor(O)+report(B,'pending',started='2026-11-19T12:01:00Z')+report(B,'insufficient-data',started='2026-11-19T12:01:00Z'))
  sql(actor(O)+f"DO $$ BEGIN ASSERT (SELECT count(*) FROM analysis_attempts)=2; ASSERT (SELECT status FROM analysis_attempts WHERE trip_id='{T}' ORDER BY started_at DESC,id LIMIT 1)='insufficient-data'; ASSERT (SELECT score FROM trip_analysis WHERE trip_id='{T}')=87; END $$;")
  assert sql(actor(O)+report(B,'failed','raw private error'),check=False).returncode
+ # Exercise direct authenticated table writes, not just the reporting RPC.
+ for identity, terminal in [(A,'failed'),(B,'insufficient-data')]:
+  for status, category in [('pending','NULL'),('complete','NULL'),('failed',"'save-failed'")]:
+   result=sql(actor(O)+f"UPDATE analysis_attempts SET status='{status}',failure_category={category} WHERE id='{identity}';",check=False)
+   assert result.returncode and 'A terminal analysis attempt cannot change' in result.stderr, result.stderr
+ for assignment in [f"id='{V}'",f"trip_id='{V}'","started_at=started_at+interval '1 second'"]:
+  result=sql(actor(O)+f"UPDATE analysis_attempts SET {assignment} WHERE id='{A}';",check=False)
+  assert result.returncode and 'Analysis attempt identity cannot change' in result.stderr, result.stderr
+ sql(actor(O)+f"UPDATE analysis_attempts SET reported_at='2000-01-01' WHERE id='{A}'; DO $$ BEGIN ASSERT (SELECT reported_at FROM analysis_attempts WHERE id='{A}')>'2020-01-01'; END $$;")
+ # Normal RPC terminal replays still succeed; late pending replays remain no-ops.
+ sql(actor(O)+report()+report(status='failed',category='connection')+report(B,'insufficient-data',started='2026-11-19T12:01:00Z'))
+ direct='00000000-0000-4000-8000-000000000313'
+ sql(actor(O)+f"INSERT INTO analysis_attempts(id,trip_id,started_at,status) VALUES('{direct}','{T}','2026-11-19 12:02Z','pending'); UPDATE analysis_attempts SET status='complete' WHERE id='{direct}'; UPDATE analysis_attempts SET status='complete' WHERE id='{direct}'; DO $$ BEGIN ASSERT (SELECT status FROM analysis_attempts WHERE id='{direct}')='complete'; ASSERT (SELECT status FROM analysis_attempts WHERE id='{A}')='failed'; ASSERT (SELECT status FROM analysis_attempts WHERE id='{B}')='insufficient-data'; END $$;")
+ assert sql(actor(O)+f"UPDATE analysis_attempts SET status='pending' WHERE id='{direct}';",check=False).returncode
+ assert sql(actor(O)+f"INSERT INTO analysis_attempts(id,trip_id,started_at,status) VALUES(gen_random_uuid(),'{T}','infinity','pending');",check=False).returncode
+ sql(actor(O)+"DO $$ BEGIN ASSERT NOT has_table_privilege('authenticated','public.analysis_attempts','DELETE'); ASSERT NOT has_function_privilege('authenticated','public.enforce_analysis_attempt_transition()','EXECUTE'); END $$;")
+ print('PASS direct-write terminal/identity protection, finite start time, server receipt time and normal report replay',flush=True)
  print('PASS retries retain distinct attempts, latest attempt resolves prior failure, and reporting never replaces saved scores',flush=True)
  sql(actor(O)+f"DELETE FROM trips WHERE id='{T}'; DO $$ BEGIN ASSERT (SELECT count(*) FROM analysis_attempts)=0; END $$;")
  assert sql(actor(O)+report()).stdout.strip().splitlines()[-1]=='f'
