@@ -1,5 +1,5 @@
-import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { useCallback, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { ScreenSafeArea } from '@/components/screen-safe-area';
@@ -38,15 +38,18 @@ function AnalysisContent({ tripId, profileId }: { tripId: string; profileId: str
   const [state, setState] = useState<ScreenState>({ kind: 'loading' });
   const [attempt, setAttempt] = useState(0);
 
-  useEffect(() => {
+  useFocusEffect(useCallback(() => {
     let active = true;
+    setState({ kind: 'loading' });
     loadTripAnalysis(cloudTrips.getTrip, cloudTripAnalysis.getAnalysis, profileId, tripId)
       .then(view => { if (active) setState(view ? { kind: 'ready', view } : { kind: 'no-analysis' }); })
       .catch(error => {
         if (active) setState({ kind: error instanceof SavedTripNotFoundError ? 'missing' : 'error' });
       });
-    return () => { active = false; };
-  }, [profileId, tripId, attempt]);
+    return () => { active = false; setState({ kind: 'loading' }); };
+  // Retry changes the callback so the focused screen starts a new load.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [profileId, tripId, attempt]));
 
   function retry() {
     setState({ kind: 'loading' });
