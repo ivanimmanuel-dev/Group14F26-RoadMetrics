@@ -1,26 +1,19 @@
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { ScreenSafeArea } from '@/components/screen-safe-area';
 import { DrivingEventList } from '@/components/trips/driving-event-list';
 import ScoreRing from '@/components/trips/score-ring';
+import { TripAnalysisStatus } from '@/components/trips/trip-analysis-status';
 import { LoadingMessage, StateMessage } from '@/components/trips/state-message';
 import { Palette, Radius } from '@/constants/palette';
-import {
-  EVENT_LABELS,
-  eventCountLabel,
-  formatCoverage,
-  formatDeduction,
-  insufficientDataMessage,
-  totalDeducted,
-} from '@/lib/analysis-format';
+import { insufficientDataMessage } from '@/lib/analysis-format';
 import { SavedTripNotFoundError } from '@/lib/local-trip-store';
-import { formatDuration, formatLongDate } from '@/lib/trip-format';
-import { tripTitle } from '@/lib/trip-history';
 import { loadTripAnalysis, type TripAnalysisView } from '@/lib/trip-analysis';
 import { cloudTripAnalysis } from '@/storage/cloud-trip-analysis';
 import { cloudTrips } from '@/storage/cloud-trips';
+import type { TripAnalysis } from '@/types/driving-analysis';
 
 type ScreenState =
   | { kind: 'loading' }
@@ -30,144 +23,156 @@ type ScreenState =
   | { kind: 'ready'; view: TripAnalysisView };
 
 export default function DrivingAnalysisScreen() {
-  const { tripId, driverProfileId } = useLocalSearchParams<{ tripId: string; driverProfileId: string }>();
-  return <AnalysisContent key={`${driverProfileId}:${tripId}`} tripId={tripId} profileId={driverProfileId} />;
+  const { tripId, driverProfileId } = useLocalSearchParams<{
+    tripId: string;
+    driverProfileId: string;
+  }>();
+  return (
+    <AnalysisContent
+      key={`${driverProfileId}:${tripId}`}
+      tripId={tripId}
+      profileId={driverProfileId}
+    />
+  );
 }
 
 function AnalysisContent({ tripId, profileId }: { tripId: string; profileId: string }) {
   const [state, setState] = useState<ScreenState>({ kind: 'loading' });
   const [attempt, setAttempt] = useState(0);
 
-  useFocusEffect(useCallback(() => {
-    let active = true;
-    setState({ kind: 'loading' });
-    loadTripAnalysis(cloudTrips.getTrip, cloudTripAnalysis.getAnalysis, profileId, tripId)
-      .then(view => { if (active) setState(view ? { kind: 'ready', view } : { kind: 'no-analysis' }); })
-      .catch(error => {
-        if (active) setState({ kind: error instanceof SavedTripNotFoundError ? 'missing' : 'error' });
-      });
-    return () => { active = false; setState({ kind: 'loading' }); };
-  // Retry changes the callback so the focused screen starts a new load.
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [profileId, tripId, attempt]));
+  useFocusEffect(
+    useCallback(() => {
+      let active = true;
+      loadTripAnalysis(cloudTrips.getTrip, cloudTripAnalysis.getAnalysis, profileId, tripId)
+        .then((view) => {
+          if (active) setState(view ? { kind: 'ready', view } : { kind: 'no-analysis' });
+        })
+        .catch((error) => {
+          if (active)
+            setState({ kind: error instanceof SavedTripNotFoundError ? 'missing' : 'error' });
+        });
+      return () => {
+        active = false;
+      };
+      // Retry changes the callback so the focused screen starts a new load.
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [profileId, tripId, attempt]),
+  );
 
-  function retry() {
+  const retry = useCallback(() => {
     setState({ kind: 'loading' });
-    setAttempt(value => value + 1);
-  }
+    setAttempt((value) => value + 1);
+  }, []);
 
   return (
     <ScreenSafeArea edges={['left', 'right', 'bottom']} style={styles.screen}>
-      <ScrollView contentContainerStyle={styles.content}>
+      <ScrollView
+        contentContainerStyle={[styles.content, state.kind === 'ready' && styles.readyContent]}
+      >
         {state.kind === 'loading' ? <LoadingMessage label="Loading analysis" /> : null}
         {state.kind === 'missing' ? (
           <StateMessage
             title="Trip not available"
-            message="This trip does not exist, or you do not have access to it. Go back to choose another trip."
+            message="This trip may have been deleted or belong to another account."
           />
         ) : null}
         {state.kind === 'no-analysis' ? (
-          <StateMessage
-            title="No saved analysis"
-            message="Go to Trip Details to check the analysis status or start analysis for this trip."
-            actionLabel="Back to Trip Details"
-            onAction={() => {
-              if (router.canGoBack()) router.back();
-              else router.replace({ pathname: '/trips/[tripId]', params: { tripId, driverProfileId: profileId } });
-            }}
-          />
+          <>
+            <TripAnalysisStatus profileId={profileId} tripId={tripId} onAnalysisSaved={retry} />
+            <Pressable
+              accessibilityRole="button"
+              style={styles.backButton}
+              onPress={() => {
+                if (router.canGoBack()) router.back();
+                else
+                  router.replace({
+                    pathname: '/trips/[tripId]',
+                    params: { tripId, driverProfileId: profileId },
+                  });
+              }}
+            >
+              <Text style={styles.backLabel}>Back to Trip Details</Text>
+            </Pressable>
+          </>
         ) : null}
         {state.kind === 'error' ? (
           <StateMessage
             isError
             title="Analysis could not be loaded"
-            message="The analysis for this trip could not be opened. Try again, or go back to the trip."
+            message="Check your connection and try again."
             actionLabel="Try again"
             onAction={retry}
           />
         ) : null}
-        {state.kind === 'ready' ? <Analysis view={state.view} /> : null}
+        {state.kind === 'ready' ? <Analysis analysis={state.view.analysis} /> : null}
       </ScrollView>
     </ScreenSafeArea>
   );
 }
 
-function Analysis({ view }: { view: TripAnalysisView }) {
-  const { trip, analysis } = view;
-  const heading = trip.isExample ? 'Example trip' : trip.startedAt ? tripTitle(trip.startedAt) : 'Trip';
-
+function Analysis({ analysis }: { analysis: TripAnalysis }) {
   return (
     <>
-      <Text style={styles.date}>
-        {trip.startedAt ? `${formatLongDate(trip.startedAt)} · ${heading}` : heading}
-      </Text>
-
-      <ScoreRing score={analysis.score} maximum={analysis.policy.maximumScore} />
-      <Text style={styles.summary}>
-        {formatDuration(analysis.durationSeconds)} · {formatCoverage(analysis.speedCoverage)}
-      </Text>
-
       {analysis.status === 'complete' ? (
-        <>
-          <Text accessibilityRole="header" style={styles.section}>What shaped this score</Text>
-          {analysis.deductions.map(deduction => (
-            <View key={deduction.kind} style={styles.row}>
-              <View style={styles.rowText}>
-                <Text style={styles.rowTitle}>{EVENT_LABELS[deduction.kind]}</Text>
-                <Text style={styles.rowMeta}>{eventCountLabel(deduction.eventCount)}</Text>
-              </View>
-              <Text style={[styles.points, deduction.deductedPoints > 0 && styles.pointsLost]}>
-                {formatDeduction(deduction.deductedPoints)}
-              </Text>
-            </View>
-          ))}
-          <View style={styles.total}>
-            <Text style={styles.totalText}>
-              {analysis.policy.maximumScore} starting points - {totalDeducted(analysis.deductions)} event points
+        <View style={styles.scoreCard}>
+          <ScoreRing score={analysis.score} maximum={analysis.policy.maximumScore} />
+        </View>
+      ) : (
+        <View accessibilityRole="alert" style={[styles.scoreCard, styles.unavailableCard]}>
+          <View style={styles.noticeIcon}>
+            <Text style={styles.noticeMark} aria-hidden>
+              !
             </Text>
           </View>
-        </>
-      ) : (
-        <View accessibilityRole="alert" style={styles.notice}>
-          <Text style={styles.noticeTitle}>Score unavailable</Text>
+          <Text accessibilityRole="header" style={styles.noticeTitle}>
+            Score unavailable
+          </Text>
           <Text style={styles.noticeBody}>{insufficientDataMessage(analysis)}</Text>
         </View>
       )}
-
-      <DrivingEventList events={analysis.events} />
-
-      <Text style={styles.rules}>
-        Scoring rules {analysis.policy.version}
-      </Text>
+      <DrivingEventList analysis={analysis} />
     </>
   );
 }
 
 const styles = StyleSheet.create({
+  backButton: { minHeight: 48, alignItems: 'center', justifyContent: 'center' },
+  backLabel: { color: Palette.teal, fontWeight: '700' },
   screen: { flex: 1, backgroundColor: Palette.background },
-  content: { padding: 16, gap: 12 },
-  date: { fontSize: 14, color: Palette.textSecondary },
-  summary: { fontSize: 14, color: Palette.textSecondary, textAlign: 'center' },
-  section: { fontSize: 18, fontWeight: '700', color: Palette.text, marginTop: 8 },
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    padding: 16,
-    borderRadius: Radius.card,
-    borderWidth: 1,
-    borderColor: Palette.border,
-    backgroundColor: Palette.surface,
+  content: {
+    width: '100%',
+    maxWidth: 680,
+    alignSelf: 'center',
+    padding: 20,
+    paddingBottom: 24,
+    gap: 14,
   },
-  rowText: { flex: 1 },
-  rowTitle: { fontSize: 16, fontWeight: '600', color: Palette.text },
-  rowMeta: { fontSize: 13, color: Palette.textSecondary },
-  points: { fontSize: 18, fontWeight: '700', color: Palette.text },
-  pointsLost: { color: Palette.amber },
-  total: { padding: 14, borderRadius: Radius.card, backgroundColor: Palette.tealSoft },
-  totalText: { fontSize: 14, fontWeight: '600', color: Palette.teal },
-  notice: { backgroundColor: Palette.amberSoft, borderRadius: Radius.card, padding: 16, gap: 4 },
-  noticeTitle: { fontSize: 15, fontWeight: '700', color: Palette.amber },
-  noticeBody: { fontSize: 14, lineHeight: 20, color: Palette.amber },
-  rules: { fontSize: 12, color: Palette.textSecondary, textAlign: 'center', marginTop: 8 },
+  readyContent: { flexGrow: 1 },
+  scoreCard: {
+    minHeight: 216,
+    flexGrow: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 22,
+    borderRadius: Radius.card,
+  },
+  unavailableCard: { backgroundColor: Palette.amberSoft, gap: 10 },
+  noticeIcon: {
+    width: 44,
+    height: 44,
+    borderRadius: Radius.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: Palette.amber,
+  },
+  noticeMark: { fontSize: 22, fontWeight: '700', color: Palette.amber },
+  noticeTitle: { fontSize: 20, fontWeight: '700', color: Palette.amber, textAlign: 'center' },
+  noticeBody: {
+    fontSize: 14,
+    lineHeight: 20,
+    color: Palette.amber,
+    textAlign: 'center',
+    maxWidth: 290,
+  },
 });

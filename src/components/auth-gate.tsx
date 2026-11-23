@@ -1,12 +1,26 @@
 import AnalysisReportSync from './analysis-report-sync';
 import { useEffect, useState, type ReactNode } from 'react';
 import {
-  ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View,
+  ActivityIndicator,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
 } from 'react-native';
 import { supabase } from '@/lib/supabase';
-import { getCurrentDriverProfile, selectDriverProfile, signOut, type DriverProfile } from '@/lib/auth';
+import {
+  getCurrentDriverProfile,
+  selectDriverProfile,
+  signOut,
+  type DriverProfile,
+} from '@/lib/auth';
 import { MinTouchTarget, Palette, Radius } from '@/constants/palette';
-import { DriverProfileActionsProvider, DriverProfileProvider } from '@/components/driver-profile-context';
+import {
+  DriverProfileActionsProvider,
+  DriverProfileProvider,
+} from '@/components/driver-profile-context';
 
 export default function AuthGate({ children }: { children: ReactNode }) {
   const [userId, setUserId] = useState<string | null | undefined>(undefined);
@@ -21,20 +35,27 @@ export default function AuthGate({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     let active = true;
-    const { data: { subscription } } = supabase.auth.onAuthStateChange(
-      (_event, session) => {
-        if (active) { const nextUserId = session?.user.id ?? null; setReadyFor(current => current === nextUserId ? current : null); setUserId(nextUserId); }
-      },
-    );
-    supabase.auth.getSession().then(({ data, error }) => {
-      if (!active) return;
-      if (error) setMessage(error.message);
-      setUserId(data.session?.user.id ?? null);
-    }).catch((error) => {
-      if (!active) return;
-      setMessage(String(error));
-      setUserId(null);
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((_event, session) => {
+      if (active) {
+        const nextUserId = session?.user.id ?? null;
+        setReadyFor((current) => (current === nextUserId ? current : null));
+        setUserId(nextUserId);
+      }
     });
+    supabase.auth
+      .getSession()
+      .then(({ data, error }) => {
+        if (!active) return;
+        if (error) setMessage(error.message);
+        setUserId(data.session?.user.id ?? null);
+      })
+      .catch((error) => {
+        if (!active) return;
+        setMessage(String(error));
+        setUserId(null);
+      });
     return () => {
       active = false;
       subscription.unsubscribe();
@@ -45,15 +66,19 @@ export default function AuthGate({ children }: { children: ReactNode }) {
     let active = true;
 
     if (userId) {
-      getCurrentDriverProfile().then((driverProfile) => {
-        if (!active) return;
-        setProfile(driverProfile);
-        setReadyFor(userId);
-      }).catch((error) => {
-        if (active) setMessage(error.message);
-      });
+      getCurrentDriverProfile()
+        .then((driverProfile) => {
+          if (!active) return;
+          setProfile(driverProfile);
+          setReadyFor(userId);
+        })
+        .catch((error) => {
+          if (active) setMessage(error.message);
+        });
     }
-    return () => { active = false; };
+    return () => {
+      active = false;
+    };
   }, [userId, attempt]);
 
   async function authenticate(register: boolean) {
@@ -103,13 +128,12 @@ export default function AuthGate({ children }: { children: ReactNode }) {
     return (
       <View key={userId} style={styles.signedIn}>
         <AnalysisReportSync />
-        <Pressable accessibilityRole="button" onPress={logout} style={styles.signOut}>
-          <Text style={styles.signOutText}>Sign out</Text>
-        </Pressable>
-        <DriverProfileActionsProvider value={async next => {
-          await selectDriverProfile(next);
-          setProfile(next);
-        }}>
+        <DriverProfileActionsProvider
+          value={async (next) => {
+            await selectDriverProfile(next);
+            setProfile(next);
+          }}
+        >
           <DriverProfileProvider value={profile}>{children}</DriverProfileProvider>
         </DriverProfileActionsProvider>
       </View>
@@ -120,7 +144,9 @@ export default function AuthGate({ children }: { children: ReactNode }) {
 
   return (
     <ScrollView contentContainerStyle={styles.screen} keyboardShouldPersistTaps="handled">
-      <Text accessibilityRole="header" style={styles.title}>RoadMetrics</Text>
+      <Text accessibilityRole="header" style={styles.title}>
+        RoadMetrics
+      </Text>
       <Text style={styles.subtitle}>Smart driving tracker</Text>
 
       {userId ? (
@@ -132,8 +158,9 @@ export default function AuthGate({ children }: { children: ReactNode }) {
           )}
           <Pressable
             accessibilityRole="button"
-            onPress={() => setAttempt(n => n + 1)}
-            style={styles.primary}>
+            onPress={() => setAttempt((n) => n + 1)}
+            style={styles.primary}
+          >
             <Text style={styles.primaryText}>Retry</Text>
           </Pressable>
           <Pressable accessibilityRole="button" onPress={logout} style={styles.secondary}>
@@ -166,14 +193,16 @@ export default function AuthGate({ children }: { children: ReactNode }) {
             accessibilityRole="button"
             disabled={!canSubmit}
             onPress={() => authenticate(false)}
-            style={[styles.primary, !canSubmit && styles.disabled]}>
+            style={[styles.primary, !canSubmit && styles.disabled]}
+          >
             <Text style={styles.primaryText}>{busy ? 'Please wait...' : 'Sign in'}</Text>
           </Pressable>
           <Pressable
             accessibilityRole="button"
             disabled={!canSubmit}
             onPress={() => authenticate(true)}
-            style={[styles.secondary, !canSubmit && styles.disabled]}>
+            style={[styles.secondary, !canSubmit && styles.disabled]}
+          >
             <Text style={styles.secondaryText}>Create account</Text>
           </Pressable>
         </View>
@@ -183,11 +212,19 @@ export default function AuthGate({ children }: { children: ReactNode }) {
 }
 
 function ProfileSelection({
-  profile, onContinue, onSignOut,
-}: { profile: DriverProfile; onContinue: () => void; onSignOut: () => void }) {
+  profile,
+  onContinue,
+  onSignOut,
+}: {
+  profile: DriverProfile;
+  onContinue: () => void;
+  onSignOut: () => void;
+}) {
   return (
     <ScrollView contentContainerStyle={styles.screen}>
-      <Text accessibilityRole="header" style={styles.title}>Choose a driver</Text>
+      <Text accessibilityRole="header" style={styles.title}>
+        Choose a driver
+      </Text>
       <Text style={styles.subtitle}>Trips you record are saved to this profile.</Text>
       <View style={styles.profileCard}>
         <View style={styles.avatar}>
@@ -210,9 +247,7 @@ function ProfileSelection({
 
 const styles = StyleSheet.create({
   loading: { flex: 1, backgroundColor: Palette.background },
-  signedIn: { flex: 1, paddingTop: 32, backgroundColor: Palette.background },
-  signOut: { alignSelf: 'flex-end', paddingHorizontal: 16, paddingVertical: 8 },
-  signOutText: { color: Palette.textSecondary, fontSize: 14, fontWeight: '600' },
+  signedIn: { flex: 1, backgroundColor: Palette.background },
   screen: {
     flexGrow: 1,
     justifyContent: 'center',
@@ -236,6 +271,7 @@ const styles = StyleSheet.create({
   note: { fontSize: 14, color: Palette.textSecondary, textAlign: 'center' },
   error: {
     fontSize: 14,
+    textAlign: 'center',
     color: Palette.danger,
     backgroundColor: Palette.dangerSoft,
     borderRadius: Radius.control,

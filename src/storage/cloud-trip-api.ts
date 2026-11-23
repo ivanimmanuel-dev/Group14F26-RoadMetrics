@@ -1,3 +1,5 @@
+import { invalidateReadCache } from '@/lib/read-cache';
+import { ownedRead } from './owned-read';
 import { DeletedTripError } from '@/lib/pending-trip-store';
 import { supabase } from '@/lib/supabase';
 import { SavedTripNotFoundError } from '@/lib/local-trip-store';
@@ -15,7 +17,10 @@ type TripRow = {
   interruptions: Trip['interruptions'];
 };
 
-type HistoryRow = Pick<TripRow, 'id' | 'started_at' | 'ended_at' | 'source' | 'status' | 'is_example'> & {
+type HistoryRow = Pick<
+  TripRow,
+  'id' | 'started_at' | 'ended_at' | 'source' | 'status' | 'is_example'
+> & {
   trip_analysis: TripHistoryEntry['analysis'];
 };
 
@@ -41,16 +46,18 @@ async function readTrip(row: TripRow): Promise<Trip> {
       .range(offset, offset + 999);
     if (error) throw error;
     const readings = (data ?? []) as ReadingRow[];
-    samples.push(...readings.map(reading => ({
-      sequence: reading.sequence,
-      observedAt: reading.observed_at,
-      latitude: reading.latitude,
-      longitude: reading.longitude,
-      speed: reading.speed,
-      speedUnit: reading.speed_unit,
-      source: reading.source,
-      qualityFlags: reading.quality_flags,
-    })));
+    samples.push(
+      ...readings.map((reading) => ({
+        sequence: reading.sequence,
+        observedAt: reading.observed_at,
+        latitude: reading.latitude,
+        longitude: reading.longitude,
+        speed: reading.speed,
+        speedUnit: reading.speed_unit,
+        source: reading.source,
+        qualityFlags: reading.quality_flags,
+      })),
+    );
     if (readings.length < 1000) break;
   }
   return {
@@ -66,41 +73,53 @@ async function readTrip(row: TripRow): Promise<Trip> {
   };
 }
 
-export const cloudTrips = {
+const remoteTrips = {
   async deleteTrip(driverProfileId: string, tripId: string): Promise<void> {
-    const { error } = await supabase.rpc('delete_trip', { profile_id: driverProfileId, trip_id: tripId });
+    const { error } = await supabase.rpc('delete_trip', {
+      profile_id: driverProfileId,
+      trip_id: tripId,
+    });
     if (error) throw new Error(error.message);
+    invalidateReadCache();
   },
   async saveTrip(trip: Trip): Promise<void> {
     const { error } = await supabase.rpc('save_trip', { payload: trip });
-    if (error?.code === 'PT410' && error.message === 'This trip was deleted and cannot be saved again.') {
+    if (
+      error?.code === 'PT410' &&
+      error.message === 'This trip was deleted and cannot be saved again.'
+    ) {
       throw new DeletedTripError();
     }
     if (error) throw error;
+    invalidateReadCache();
   },
 
-  async listTripSummaries(driverProfileId: string): Promise<TripHistoryEntry[]> {
+  async listTripSummaries(driverProfileId: string, limit = Infinity): Promise<TripHistoryEntry[]> {
     const trips: TripHistoryEntry[] = [];
-    for (let offset = 0; ; offset += 100) {
+    for (let offset = 0; offset < limit; offset += 100) {
       const { data, error } = await supabase
         .from('trips')
-        .select('id, started_at, ended_at, source, status, is_example, trip_analysis(status, score)')
+        .select(
+          'id, started_at, ended_at, source, status, is_example, trip_analysis(status, score)',
+        )
         .eq('driver_profile_id', driverProfileId)
         .order('started_at', { ascending: false, nullsFirst: false })
         .order('id')
-        .range(offset, offset + 99)
+        .range(offset, Math.min(offset + 99, limit - 1))
         .overrideTypes<HistoryRow[], { merge: false }>();
       if (error) throw error;
       const rows = data ?? [];
-      trips.push(...rows.map(row => ({
-        id: row.id,
-        startedAt: row.started_at,
-        endedAt: row.ended_at,
-        source: row.source,
-        status: row.status,
-        isExample: row.is_example,
-        analysis: row.trip_analysis,
-      })));
+      trips.push(
+        ...rows.map((row) => ({
+          id: row.id,
+          startedAt: row.started_at,
+          endedAt: row.ended_at,
+          source: row.source,
+          status: row.status,
+          isExample: row.is_example,
+          analysis: row.trip_analysis,
+        })),
+      );
       if (rows.length < 100) break;
     }
     return trips;
@@ -119,3 +138,14 @@ export const cloudTrips = {
   },
 };
 
+export const cloudTrips = {
+  ...remoteTrips,
+  listTripSummaries(profile: string, limit = Infinity) {
+    return ownedRead(['history', profile, String(limit)], () =>
+      remoteTrips.listTripSummaries(profile, limit),
+    );
+  },
+  getTrip(profile: string, trip: string) {
+    return ownedRead(['trip', profile, trip], () => remoteTrips.getTrip(profile, trip));
+  },
+};

@@ -25,54 +25,96 @@ function Importer({ profile, onImported }: Props & { profile: DriverProfile }) {
   const alive = useRef(true);
   const starting = useRef(false);
   const loader = useRef<ReturnType<typeof createCsvTestTripLoader> | null>(null);
-  useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
+  useEffect(() => {
+    alive.current = true;
+    return () => {
+      alive.current = false;
+    };
+  }, []);
 
   async function importTrip() {
     if (starting.current) return;
     starting.current = true;
     loader.current ??= createCsvTestTripLoader({
-    storage: AsyncStorage, uuid: randomUUID,
-    profile: async () => {
-      if (!alive.current) throw Error('The selected driver changed or the importer closed. Import again for the current driver.');
-      const current = await getCurrentDriverProfile();
-      if (!alive.current) throw Error('The selected driver changed or the importer closed. Import again for the current driver.');
-      if (current.account_id !== profile.account_id) throw Error('Sign in to the account that owns the selected driver.');
-      // The selected profile comes from the owned-profile context; the save service/RLS
-      // still checks the authenticated account and actual profile ownership.
-      return { id: profile.id, accountId: profile.account_id };
-    },
-    saveTrip: (trip, owner) => cloudTrips.saveTrip(trip, owner),
+      storage: AsyncStorage,
+      uuid: randomUUID,
+      profile: async () => {
+        if (!alive.current)
+          throw Error(
+            'The selected driver changed or the importer closed. Import again for the current driver.',
+          );
+        const current = await getCurrentDriverProfile();
+        if (!alive.current)
+          throw Error(
+            'The selected driver changed or the importer closed. Import again for the current driver.',
+          );
+        if (current.account_id !== profile.account_id)
+          throw Error('Sign in to the account that owns the selected driver.');
+        // The save service checks ownership of the selected profile.
+        return { id: profile.id, accountId: profile.account_id };
+      },
+      saveTrip: (trip, owner) => cloudTrips.saveTrip(trip, owner),
     });
-    setBusy(true); setMessage('Loading CSV test trip...');
+    setBusy(true);
+    setMessage('Loading CSV test trip...');
     try {
       const trip = await loader.current.load();
       if (!alive.current) return;
       setMessage('Imported test trip saved. It is labelled as test data in your trips.');
-      try { await onImported?.(trip); }
-      catch { if (alive.current) setMessage('Imported test trip saved. Pull to refresh your history.'); }
+      try {
+        await onImported?.(trip);
+      } catch {
+        if (alive.current) setMessage('Imported test trip saved. Pull to refresh your history.');
+      }
     } catch (error) {
-      if (alive.current) setMessage(`The CSV test trip could not be saved. Retry uses the same trip. ${error instanceof Error ? error.message : String(error)}`);
+      if (alive.current)
+        setMessage(
+          `The CSV test trip could not be saved. Retry uses the same trip. ${error instanceof Error ? error.message : String(error)}`,
+        );
     } finally {
       starting.current = false;
       if (alive.current) setBusy(false);
     }
   }
-  return <View style={styles.card}>
-    <Text accessibilityRole="header" style={styles.heading}>Development test data</Text>
-    <Text style={styles.body}>Load a synthetic 622-reading CSV for {profile.display_name}. It will appear as imported test data.</Text>
-    <Pressable accessibilityRole="button" disabled={busy} onPress={() => { void importTrip(); }}
-      style={[styles.button, busy && styles.disabled]}>
-      <Text style={styles.buttonText}>{busy ? 'Loading CSV...' : 'Load CSV test trip'}</Text>
-    </Pressable>
-    {!!message && <Text accessibilityRole="alert" style={styles.body}>{message}</Text>}
-  </View>;
+  return (
+    <View style={styles.card}>
+      <Text accessibilityRole="header" style={styles.heading}>
+        Development test data
+      </Text>
+      <Text style={styles.body}>
+        Load a synthetic 622-reading CSV for {profile.display_name}. It will appear as imported test
+        data.
+      </Text>
+      <Pressable
+        accessibilityRole="button"
+        disabled={busy}
+        onPress={() => {
+          void importTrip();
+        }}
+        style={[styles.button, busy && styles.disabled]}
+      >
+        <Text style={styles.buttonText}>{busy ? 'Loading CSV...' : 'Load CSV test trip'}</Text>
+      </Pressable>
+      {!!message && (
+        <Text accessibilityRole="alert" style={styles.body}>
+          {message}
+        </Text>
+      )}
+    </View>
+  );
 }
 const styles = StyleSheet.create({
   card: { padding: 16, gap: 10, backgroundColor: Palette.surface, borderRadius: Radius.card },
   heading: { fontSize: 17, fontWeight: '600', color: Palette.text },
   body: { fontSize: 14, lineHeight: 20, color: Palette.textSecondary },
-  button: { minHeight: MinTouchTarget, backgroundColor: Palette.navy, borderRadius: Radius.control,
-    padding: 12, alignItems: 'center', justifyContent: 'center' },
+  button: {
+    minHeight: MinTouchTarget,
+    backgroundColor: Palette.navy,
+    borderRadius: Radius.control,
+    padding: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   buttonText: { fontSize: 15, fontWeight: '600', color: Palette.navyText },
   disabled: { opacity: 0.5 },
 });

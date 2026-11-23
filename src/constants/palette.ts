@@ -8,6 +8,7 @@ export const Palette = {
   teal: '#0B7F6E',
   tealSoft: '#E6F4F0',
   background: '#FFFFFF',
+  canvas: '#F7F8FA',
   surface: '#F3F5F8',
   border: '#E1E5EB',
   text: '#0E1A2B',

@@ -15,22 +15,41 @@ type StateMessageProps = {
   title: string;
   message: string;
   isError?: boolean;
+  centered?: boolean;
   actionLabel?: string;
   onAction?: () => void;
   actionDisabled?: boolean;
 };
 
-export function StateMessage({ title, message, isError, actionLabel, onAction, actionDisabled }: StateMessageProps) {
+export function StateMessage({
+  title,
+  message,
+  isError,
+  centered,
+  actionLabel,
+  onAction,
+  actionDisabled,
+}: StateMessageProps) {
   return (
-    <View accessibilityRole={isError ? 'alert' : undefined} style={[styles.card, isError && styles.errorCard]}>
-      <Text accessibilityRole="header" style={styles.title}>{title}</Text>
-      <Text style={styles.body}>{message}</Text>
+    <View
+      accessibilityRole={isError ? 'alert' : undefined}
+      style={[styles.card, isError && styles.errorCard]}
+    >
+      <Text accessibilityRole="header" style={[styles.title, centered && styles.centered]}>
+        {title}
+      </Text>
+      <Text style={[styles.body, centered && styles.centered]}>{message}</Text>
       {actionLabel && onAction ? (
         <Pressable
           accessibilityRole="button"
           disabled={actionDisabled}
           onPress={onAction}
-          style={[styles.button, actionDisabled && styles.disabled]}>
+          style={({ pressed }) => [
+            styles.button,
+            actionDisabled && styles.disabled,
+            pressed && styles.pressed,
+          ]}
+        >
           <Text style={styles.buttonText}>{actionLabel}</Text>
         </Pressable>
       ) : null}
@@ -41,6 +60,7 @@ export function StateMessage({ title, message, isError, actionLabel, onAction, a
 const styles = StyleSheet.create({
   loading: { alignItems: 'center', gap: 12, paddingVertical: 32 },
   card: { backgroundColor: Palette.surface, borderRadius: Radius.card, padding: 20, gap: 10 },
+  centered: { textAlign: 'center' },
   errorCard: { backgroundColor: Palette.dangerSoft },
   title: { fontSize: 18, fontWeight: '700', color: Palette.text },
   body: { fontSize: 15, lineHeight: 22, color: Palette.textSecondary },
@@ -54,4 +74,5 @@ const styles = StyleSheet.create({
   },
   buttonText: { color: Palette.navyText, fontSize: 16, fontWeight: '600' },
   disabled: { opacity: 0.5 },
+  pressed: { opacity: 0.8 },
 });

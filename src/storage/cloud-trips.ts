@@ -2,14 +2,19 @@ import { analysisAttemptReports, retryAnalysisAttemptReports } from './cloud-ana
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { supabase } from '@/lib/supabase';
 import { createPendingTripStore, DeletedTripError } from '@/lib/pending-trip-store';
-import { clearDeletedRecordingCheckpoint, clearSavedRecordingCheckpoint } from '@/lib/trip-recorder';
+import {
+  clearDeletedRecordingCheckpoint,
+  clearSavedRecordingCheckpoint,
+} from '@/lib/trip-recorder';
 import { cloudTrips as remoteTrips } from './cloud-trip-api';
 import { cloudTripAnalysis } from './cloud-trip-analysis';
 import { createSavedTripAnalysisQueue } from './saved-trip-analysis';
 import type { Trip } from '@/types/trip';
 
 const listeners = new Set<() => void>();
-function notify() { for (const listener of listeners) listener(); }
+function notify() {
+  for (const listener of listeners) listener();
+}
 
 async function ownerId(): Promise<string> {
   const { data, error } = await supabase.auth.getSession();
@@ -25,11 +30,12 @@ export const savedTripAnalysis = createSavedTripAnalysisQueue({
 });
 
 const pending = createPendingTripStore(AsyncStorage, async (owner, trip) => {
-  if (await ownerId() !== owner) {
+  if ((await ownerId()) !== owner) {
     throw new Error('Sign in to the account that owns this pending trip.');
   }
-  try { await remoteTrips.saveTrip(trip); }
-  catch (error) {
+  try {
+    await remoteTrips.saveTrip(trip);
+  } catch (error) {
     if (error instanceof DeletedTripError) {
       // Another device deleted this trip. This response is permanent, not offline.
       // Clear the checkpoint first so a disk failure retains a retryable draft.
@@ -44,7 +50,11 @@ const pending = createPendingTripStore(AsyncStorage, async (owner, trip) => {
 
 export const cloudTrips = {
   ...remoteTrips,
-  async deleteTrip(driverProfileId: string, tripId: string, expectedOwnerId?: string): Promise<void> {
+  async deleteTrip(
+    driverProfileId: string,
+    tripId: string,
+    expectedOwnerId?: string,
+  ): Promise<void> {
     try {
       const owner = await ownerId();
       if (expectedOwnerId !== undefined && owner !== expectedOwnerId) {
@@ -53,7 +63,9 @@ export const cloudTrips = {
       await remoteTrips.deleteTrip(driverProfileId, tripId);
       await pending.markDeleted(owner, driverProfileId, tripId);
       await clearDeletedRecordingCheckpoint(AsyncStorage, owner, driverProfileId, tripId);
-    } finally { notify(); }
+    } finally {
+      notify();
+    }
   },
   async saveTrip(trip: Trip, expectedOwnerId?: string): Promise<void> {
     try {
@@ -62,8 +74,9 @@ export const cloudTrips = {
         throw new Error('Sign in to the account that owns this recording.');
       }
       await pending.save(owner, trip);
+    } finally {
+      notify();
     }
-    finally { notify(); }
   },
 };
 
@@ -75,11 +88,13 @@ export async function retryPendingTrips() {
     const result = await pending.retry(await ownerId());
     void retryAnalysisAttemptReports().catch(() => undefined);
     return result;
+  } finally {
+    notify();
   }
-  finally { notify(); }
 }
 export function subscribePending(listener: () => void) {
   listeners.add(listener);
-  return () => { listeners.delete(listener); };
+  return () => {
+    listeners.delete(listener);
+  };
 }
-

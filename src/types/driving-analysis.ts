@@ -50,7 +50,12 @@ interface AnalysisResult {
   events: DrivingEvent[];
 }
 
-export type TripAnalysis = AnalysisResult & (
-  | { status: 'complete'; score: number; deductions: ScoreDeduction[] }
-  | { status: 'insufficient-data'; score: null; reason: 'invalid-duration' | 'short-trip' | 'low-speed-coverage' }
-);
+export type TripAnalysis = AnalysisResult &
+  (
+    | { status: 'complete'; score: number; deductions: ScoreDeduction[] }
+    | {
+        status: 'insufficient-data';
+        score: null;
+        reason: 'invalid-duration' | 'short-trip' | 'low-speed-coverage';
+      }
+  );

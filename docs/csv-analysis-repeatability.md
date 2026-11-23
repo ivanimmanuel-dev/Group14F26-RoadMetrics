@@ -1,9 +1,0 @@
-# CSV analysis repeatability — task 85
-
-Run `node --experimental-strip-types scripts/verify-csv-analysis.mjs`. The fixture and quality PRs have merged. The default module contains the generated synthetic trip; the professor-provided original remains in Azure. The command does not alter or upload the source file.
-
-The merged detector and score implementation uses `prototype-v1`. With the supplied file, the observed baseline is 622 readings, 662 seconds, 100% route and speed coverage, no acceleration or braking episodes, and one configured-speed episode spanning source sequences 175–186 (11 intervals, peak 83.7 km/h). Four points are deducted, producing a complete result with score 96. These are the existing demonstration rules, not a road speed-limit judgement or a calibrated safety rating. No thresholds are changed to obtain this score.
-
-The script compares full analysis results from two runs, including policy parameters, ordered event evidence, coverage, deductions and score status. It pins the baseline, reconciles the deduction total and checks that input data remains unchanged. The same normalized trip is serialized using the existing local store, reopened through a fresh store, then analysed twice through `startSavedTripAnalysis`. Both full persisted results match and the controlled result store contains one current result for the trip.
-
-This check was rerun successfully on November 15, 2026, against current main and its merged synthetic fixture. This PR is ready for review alongside the event-boundary checks in PR #19. Tasks 82 and 79 still have board acceptance to reconcile. A controlled Map-backed adapter provides repeatability/serialization evidence only. Live database atomic replacement, account isolation and failure preservation remain task 89; no backend writes are performed here.
