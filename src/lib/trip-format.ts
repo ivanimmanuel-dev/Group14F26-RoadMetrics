@@ -1,17 +1,10 @@
-import type { TripSource, TripStatus } from '@/types/trip';
-
-/**
- * Display formatting for trip values. Durations and speeds come from the statistics calculation
- * and are only turned into text here.
- *
- * `locale` and `timeZone` default to the device settings.
- */
+/** Display formatting uses the device locale and timezone unless supplied. */
 export interface FormatOptions {
   locale?: string;
   timeZone?: string;
 }
 
-/** Placeholder shown where a measurement is unavailable. Zero is a real value and never uses it. */
+/** Missing measurements use a placeholder; zero is a valid value. */
 export const UNAVAILABLE = '--';
 
 export function parseTimestamp(value: string | null): Date | null {
@@ -22,10 +15,19 @@ export function parseTimestamp(value: string | null): Date | null {
 
 const dateFormatters = new Map<string, Intl.DateTimeFormat>();
 
-function format(value: string | null, options: Intl.DateTimeFormatOptions, { locale, timeZone }: FormatOptions) {
+function format(
+  value: string | null,
+  options: Intl.DateTimeFormatOptions,
+  { locale, timeZone }: FormatOptions,
+) {
   const date = parseTimestamp(value);
   if (!date) return UNAVAILABLE;
-  const key = JSON.stringify([locale, timeZone, timeZone ? null : date.getTimezoneOffset(), options]);
+  const key = JSON.stringify([
+    locale,
+    timeZone,
+    timeZone ? null : date.getTimezoneOffset(),
+    options,
+  ]);
   let formatter = dateFormatters.get(key);
   if (!formatter) {
     formatter = new Intl.DateTimeFormat(locale, { ...options, timeZone });
@@ -74,24 +76,4 @@ export function formatDuration(seconds: number | null): string {
 export function formatSpeedKmh(kmh: number | null): string {
   if (kmh === null || !Number.isFinite(kmh) || kmh < 0) return UNAVAILABLE;
   return kmh.toFixed(1);
-}
-
-/** Trips recorded on the phone are "Live"; trips loaded from a CSV file are "Imported". */
-export function sourceLabel(source: TripSource): string {
-  return source === 'gps' ? 'Live' : 'Imported';
-}
-
-export function statusLabel(status: TripStatus): string {
-  switch (status) {
-    case 'saved':
-      return 'Saved';
-    case 'interrupted':
-      return 'Interrupted';
-    case 'recording':
-      return 'Recording';
-    case 'saving':
-      return 'Saving';
-    case 'save-failed':
-      return 'Not saved';
-  }
 }

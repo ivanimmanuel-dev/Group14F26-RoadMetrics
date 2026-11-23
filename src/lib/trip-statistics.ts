@@ -4,7 +4,10 @@ export type TripStatisticsInput = Pick<Trip, 'startedAt' | 'endedAt' | 'samples'
 
 export function timestampMilliseconds(value: string | null): number | null {
   if (typeof value !== 'string') return null;
-  const match = /^(\d{4}-\d{2}-\d{2})T(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/.exec(value);
+  const match =
+    /^(\d{4}-\d{2}-\d{2})T(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/.exec(
+      value,
+    );
   if (!match) return null;
 
   const milliseconds = Date.parse(value);
@@ -49,4 +52,3 @@ export async function loadTripWithStatistics(
 
   return { trip, statistics: calculateTripStatistics(trip) };
 }
-

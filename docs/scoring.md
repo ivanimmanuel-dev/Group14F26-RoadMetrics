@@ -2,11 +2,11 @@
 
 RoadMetrics starts each scored trip at **100** and deducts points for detected driving events.
 
-| Event | Detection rule | Deduction per event |
-| --- | --- | --- |
-| Rapid acceleration | Acceleration of at least 3 m/s squared | 5 points |
-| Hard braking | Deceleration of at least 3 m/s squared | 7 points |
-| Speed threshold | Consecutive readings above 80 km/h | 4 points |
+| Event              | Detection rule                         | Deduction per event |
+| ------------------ | -------------------------------------- | ------------------- |
+| Rapid acceleration | Acceleration of at least 3 m/s squared | 5 points            |
+| Hard braking       | Deceleration of at least 3 m/s squared | 7 points            |
+| Speed threshold    | Consecutive readings above 80 km/h     | 4 points            |
 
 An event needs at least two consecutive qualifying intervals. A break in the readings ends the event. Overlapping event types are counted separately, and the score never falls below zero.
 

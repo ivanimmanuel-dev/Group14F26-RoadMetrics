@@ -27,7 +27,10 @@ export type SharedRoutePage = {
   endedAt: string | null;
   source: TripSource;
   interruptions: TripInterruption[];
-  samples: Pick<TripSample, 'sequence' | 'observedAt' | 'latitude' | 'longitude' | 'qualityFlags'>[];
+  samples: Pick<
+    TripSample,
+    'sequence' | 'observedAt' | 'latitude' | 'longitude' | 'qualityFlags'
+  >[];
 };
 
 export const cloudSharedResults = {
@@ -46,7 +49,11 @@ export const cloudSharedResults = {
     return data;
   },
 
-  async getRoute(profileId: string, tripId: string, afterSequence = -1): Promise<SharedRoutePage | null> {
+  async getRoute(
+    profileId: string,
+    tripId: string,
+    afterSequence = -1,
+  ): Promise<SharedRoutePage | null> {
     const { data, error } = await supabase.rpc('get_shared_route', {
       profile_id: profileId,
       trip_id: tripId,

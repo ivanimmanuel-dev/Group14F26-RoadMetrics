@@ -21,17 +21,35 @@ type StateMessageProps = {
   actionDisabled?: boolean;
 };
 
-export function StateMessage({ title, message, isError, centered, actionLabel, onAction, actionDisabled }: StateMessageProps) {
+export function StateMessage({
+  title,
+  message,
+  isError,
+  centered,
+  actionLabel,
+  onAction,
+  actionDisabled,
+}: StateMessageProps) {
   return (
-    <View accessibilityRole={isError ? 'alert' : undefined} style={[styles.card, isError && styles.errorCard]}>
-      <Text accessibilityRole="header" style={[styles.title, centered && styles.centered]}>{title}</Text>
+    <View
+      accessibilityRole={isError ? 'alert' : undefined}
+      style={[styles.card, isError && styles.errorCard]}
+    >
+      <Text accessibilityRole="header" style={[styles.title, centered && styles.centered]}>
+        {title}
+      </Text>
       <Text style={[styles.body, centered && styles.centered]}>{message}</Text>
       {actionLabel && onAction ? (
         <Pressable
           accessibilityRole="button"
           disabled={actionDisabled}
           onPress={onAction}
-          style={({ pressed }) => [styles.button, actionDisabled && styles.disabled, pressed && styles.pressed]}>
+          style={({ pressed }) => [
+            styles.button,
+            actionDisabled && styles.disabled,
+            pressed && styles.pressed,
+          ]}
+        >
           <Text style={styles.buttonText}>{actionLabel}</Text>
         </Pressable>
       ) : null}

@@ -7,14 +7,16 @@ import { cloudTripAnalysis } from '@/storage/cloud-trip-analysis';
 import { cloudTrips, savedTripAnalysis } from '@/storage/cloud-trips';
 
 jest.mock('expo-router', () => ({
-  useFocusEffect: (callback: () => (() => void)) => require('react').useEffect(callback, [callback]),
+  useFocusEffect: (callback: () => () => void) => require('react').useEffect(callback, [callback]),
   useLocalSearchParams: () => ({ tripId: 'trip', driverProfileId: 'driver' }),
 }));
 jest.mock('@/components/screen-safe-area', () => ({
   ScreenSafeArea: ({ children }: { children: React.ReactNode }) => children,
 }));
 jest.mock('@/components/trips/score-ring', () => ({ __esModule: true, default: () => null }));
-jest.mock('@/storage/cloud-trip-analysis', () => ({ cloudTripAnalysis: { getAnalysis: jest.fn() } }));
+jest.mock('@/storage/cloud-trip-analysis', () => ({
+  cloudTripAnalysis: { getAnalysis: jest.fn() },
+}));
 jest.mock('@/storage/cloud-trips', () => ({
   cloudTrips: { getTrip: jest.fn() },
   savedTripAnalysis: { getPending: jest.fn(), enqueue: jest.fn() },
@@ -65,14 +67,18 @@ test.each([
   const speedEvent = analysis.events[0];
   getAnalysis.mockResolvedValue({
     ...analysis,
-    events: [{
-      ...speedEvent,
-      kind,
-      unit: 'm/s²',
-      threshold: Math.sign(rate) * 3,
-      peakValue: rate,
-      intervals: speedEvent.intervals.slice(0, 1).map(interval => ({ ...interval, value: rate })),
-    }],
+    events: [
+      {
+        ...speedEvent,
+        kind,
+        unit: 'm/s²',
+        threshold: Math.sign(rate) * 3,
+        peakValue: rate,
+        intervals: speedEvent.intervals
+          .slice(0, 1)
+          .map((interval) => ({ ...interval, value: rate })),
+      },
+    ],
   });
   await render(<DrivingAnalysisScreen />);
   await fireEvent.press(await screen.findByRole('button', { name: new RegExp(label) }));
@@ -84,10 +90,12 @@ test.each([
 });
 
 test('shows when a stored analysis has no driving events', async () => {
-  getAnalysis.mockResolvedValue(analyzeTrip({
-    ...trip,
-    samples: trip.samples.map(sample => ({ ...sample, speed: 30 })),
-  }));
+  getAnalysis.mockResolvedValue(
+    analyzeTrip({
+      ...trip,
+      samples: trip.samples.map((sample) => ({ ...sample, speed: 30 })),
+    }),
+  );
   await render(<DrivingAnalysisScreen />);
   expect(await screen.findByText('Rapid acceleration')).toBeTruthy();
   expect(screen.getByText('Hard braking')).toBeTruthy();

@@ -21,7 +21,9 @@ export function AnimatedSplashOverlay() {
 
   const finishLoading = () => {
     if (animate) return;
-    void SplashScreen.hideAsync().catch(() => undefined).then(() => setAnimate(true));
+    void SplashScreen.hideAsync()
+      .catch(() => undefined)
+      .then(() => setAnimate(true));
   };
   const image = (
     <View style={styles.splashImage}>
@@ -32,7 +34,13 @@ export function AnimatedSplashOverlay() {
         onLoad={finishLoading}
         onError={finishLoading}
       />
-      <Svg pointerEvents="none" style={StyleSheet.absoluteFill} width={192} height={192} viewBox="0 0 192 192">
+      <Svg
+        pointerEvents="none"
+        style={StyleSheet.absoluteFill}
+        width={192}
+        height={192}
+        viewBox="0 0 192 192"
+      >
         <Defs>
           <RadialGradient id="launchEdgeFade" cx="50%" cy="50%" r="50%">
             <Stop offset="0%" stopColor="#000000" stopOpacity={0} />
@@ -55,13 +63,12 @@ export function AnimatedSplashOverlay() {
       })}
       needsOffscreenAlphaCompositing
       renderToHardwareTextureAndroid
-      style={styles.splashOverlay}>
+      style={styles.splashOverlay}
+    >
       {image}
     </Animated.View>
   ) : (
-    <View style={styles.splashOverlay}>
-      {image}
-    </View>
+    <View style={styles.splashOverlay}>{image}</View>
   );
 }
 

@@ -13,7 +13,7 @@
     "android": {
       "adaptiveIcon": {
         "backgroundColor": "#06080B",
-        "foregroundImage": "./assets/images/roadmetrics-adaptive-black.png"
+        "foregroundImage": "./assets/images/roadmetrics-icon-black.png"
       },
       "predictiveBackGestureEnabled": false,
       "package": "com.ivanimmanuel.roadmetrics",

@@ -6,7 +6,6 @@ export type RoutePoint = { latitude: number; longitude: number };
 export type TripRoute = {
   segments: RoutePoint[][];
   points: RoutePoint[];
-  locatedReadings: number;
   hasGaps: boolean;
 };
 
@@ -35,12 +34,9 @@ export function buildTripRoute(trip: Trip): TripRoute {
   });
   closeSegment();
 
-  const locatedReadings = samples.filter(sample => !sample.qualityFlags.includes('invalid-coordinates')).length;
-
   return {
     segments,
     points: segments.flat(),
-    locatedReadings,
-    hasGaps: gaps.some(interval => interval.seconds === null || interval.seconds > 0),
+    hasGaps: gaps.some((interval) => interval.seconds === null || interval.seconds > 0),
   };
 }

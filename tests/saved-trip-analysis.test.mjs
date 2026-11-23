@@ -1,27 +1,43 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createSavedTripAnalysisQueue, startSavedTripAnalysis } from '../src/storage/saved-trip-analysis.ts';
+import {
+  createSavedTripAnalysisQueue,
+  startSavedTripAnalysis,
+} from '../src/storage/saved-trip-analysis.ts';
 
 const trip = {
-  id: 'trip', driverProfileId: 'driver', source: 'gps', status: 'saved',
-  startedAt: '2026-11-11T12:00:00Z', endedAt: '2026-11-11T12:00:03Z', samples: [],
+  id: 'trip',
+  driverProfileId: 'driver',
+  source: 'gps',
+  status: 'saved',
+  startedAt: '2026-11-11T12:00:00Z',
+  endedAt: '2026-11-11T12:00:03Z',
+  samples: [],
 };
 
 test('saved-trip analysis is pending until the store confirms replacement', async () => {
   let finishSave, beginSave;
-  const saving = new Promise(resolve => { beginSave = resolve; });
-  const run = startSavedTripAnalysis({
-    async getTrip(profileId, tripId) {
-      assert.deepEqual([profileId, tripId], ['driver', 'trip']);
-      return trip;
+  const saving = new Promise((resolve) => {
+    beginSave = resolve;
+  });
+  const run = startSavedTripAnalysis(
+    {
+      async getTrip(profileId, tripId) {
+        assert.deepEqual([profileId, tripId], ['driver', 'trip']);
+        return trip;
+      },
+      async replaceAnalysis(analysis) {
+        assert.equal(analysis.status, 'insufficient-data');
+        assert.equal(analysis.tripId, 'trip');
+        beginSave();
+        await new Promise((resolve) => {
+          finishSave = resolve;
+        });
+      },
     },
-    async replaceAnalysis(analysis) {
-      assert.equal(analysis.status, 'insufficient-data');
-      assert.equal(analysis.tripId, 'trip');
-      beginSave();
-      await new Promise(resolve => { finishSave = resolve; });
-    },
-  }, 'driver', 'trip');
+    'driver',
+    'trip',
+  );
   assert.equal(run.status, 'pending');
   await saving;
   finishSave();
@@ -35,7 +51,9 @@ test('failure leaves the saved trip intact and retry replaces the same trip resu
   const stored = new Map([['trip', { status: 'previous-result' }]]);
   let failing = true;
   const store = {
-    async getTrip() { return trip; },
+    async getTrip() {
+      return trip;
+    },
     async replaceAnalysis(analysis) {
       if (failing) throw new Error('Save unavailable');
       stored.set(analysis.tripId, analysis);
@@ -52,12 +70,23 @@ test('failure leaves the saved trip intact and retry replaces the same trip resu
 });
 
 test('a different profile or unsaved trip cannot reach replacement', async () => {
-  for (const input of [{ ...trip, driverProfileId: 'other' }, { ...trip, status: 'saving' }]) {
+  for (const input of [
+    { ...trip, driverProfileId: 'other' },
+    { ...trip, status: 'saving' },
+  ]) {
     let saves = 0;
-    const result = await startSavedTripAnalysis({
-      async getTrip() { return input; },
-      async replaceAnalysis() { saves++; },
-    }, 'driver', 'trip').completion;
+    const result = await startSavedTripAnalysis(
+      {
+        async getTrip() {
+          return input;
+        },
+        async replaceAnalysis() {
+          saves++;
+        },
+      },
+      'driver',
+      'trip',
+    ).completion;
     assert.equal(result.status, 'failed');
     assert.equal(saves, 0);
   }
@@ -65,16 +94,22 @@ test('a different profile or unsaved trip cannot reach replacement', async () =>
 
 test('a failed queued attempt does not block a newer save for the same trip', async () => {
   let rejectFirst, startFirst;
-  const firstStarted = new Promise(resolve => { startFirst = resolve; });
+  const firstStarted = new Promise((resolve) => {
+    startFirst = resolve;
+  });
   const stored = new Map();
   let writes = 0;
   const queue = createSavedTripAnalysisQueue({
-    async getTrip() { return trip; },
+    async getTrip() {
+      return trip;
+    },
     async replaceAnalysis(analysis) {
       writes++;
       if (writes === 1) {
         startFirst();
-        await new Promise((_, reject) => { rejectFirst = reject; });
+        await new Promise((_, reject) => {
+          rejectFirst = reject;
+        });
       }
       stored.set(analysis.tripId, analysis);
     },

@@ -9,20 +9,31 @@ jest.mock('expo-router', () => ({
   Link: require('react-native').Text,
   useFocusEffect: (effect: () => void) => require('react').useEffect(effect, [effect]),
 }));
-jest.mock('@/components/screen-safe-area', () => ({ ScreenSafeArea: require('react-native').View }));
+jest.mock('@/components/screen-safe-area', () => ({
+  ScreenSafeArea: require('react-native').View,
+}));
 jest.mock('@/components/selected-driver-card', () => () => null);
-jest.mock('@/lib/auth', () => ({ getCurrentDriverProfile: jest.fn(async () => ({
-  id: 'driver', account_id: 'owner', display_name: 'My driver',
-})) }));
-jest.mock('@/storage/cloud-trips', () => ({ cloudTrips: { saveTrip: jest.fn(async () => undefined) } }));
+jest.mock('@/lib/auth', () => ({
+  getCurrentDriverProfile: jest.fn(async () => ({
+    id: 'driver',
+    account_id: 'owner',
+    display_name: 'My driver',
+  })),
+}));
+jest.mock('@/storage/cloud-trips', () => ({
+  cloudTrips: { saveTrip: jest.fn(async () => undefined) },
+}));
 jest.mock('expo-crypto', () => ({ randomUUID: () => 'trip-id' }));
 jest.mock('@react-native-async-storage/async-storage', () => ({
-  getItem: jest.fn(async () => null), setItem: jest.fn(async () => undefined),
+  getItem: jest.fn(async () => null),
+  setItem: jest.fn(async () => undefined),
   removeItem: jest.fn(async () => undefined),
 }));
 jest.mock('expo-location', () => ({
-  Accuracy: { High: 4 }, requestForegroundPermissionsAsync: jest.fn(),
-  getForegroundPermissionsAsync: jest.fn(async () => ({ granted: true })), watchPositionAsync: jest.fn(),
+  Accuracy: { High: 4 },
+  requestForegroundPermissionsAsync: jest.fn(),
+  getForegroundPermissionsAsync: jest.fn(async () => ({ granted: true })),
+  watchPositionAsync: jest.fn(),
 }));
 
 const permission = jest.mocked(Location.requestForegroundPermissionsAsync);
@@ -32,8 +43,13 @@ const granted = { granted: true } as Location.LocationPermissionResponse;
 // Native component initialization can be slow on a cold Windows Jest worker.
 jest.setTimeout(120_000);
 
-beforeEach(() => { jest.clearAllMocks(); permission.mockResolvedValue(granted); });
-afterEach(async () => { await cleanup(); });
+beforeEach(() => {
+  jest.clearAllMocks();
+  permission.mockResolvedValue(granted);
+});
+afterEach(async () => {
+  await cleanup();
+});
 
 async function measureHome() {
   await fireEvent(screen.getByTestId('home-viewport'), 'layout', {
@@ -74,7 +90,8 @@ test('Home shows active recording, hides Start, and cleans up after unmount', as
 
 test('permission denial is shown on Home and allows another Start', async () => {
   permission.mockResolvedValue({ granted: false } as Location.LocationPermissionResponse);
-  await renderHome(); await screen.findByText('No active trip');
+  await renderHome();
+  await screen.findByText('No active trip');
   await fireEvent.press(screen.getByText('Start Trip'));
   expect(await screen.findByText(/Location permission is required/)).toBeTruthy();
   expect(screen.getByText('Start Trip')).toBeEnabled();
@@ -83,7 +100,8 @@ test('permission denial is shown on Home and allows another Start', async () => 
 
 test('watch startup failure is readable and keeps Home inactive', async () => {
   watch.mockRejectedValue(Error('GPS unavailable'));
-  await renderHome(); await screen.findByText('No active trip');
+  await renderHome();
+  await screen.findByText('No active trip');
   await fireEvent.press(screen.getByText('Start Trip'));
   expect(await screen.findByText('GPS unavailable')).toBeTruthy();
   expect(screen.getByText('Start Trip')).toBeEnabled();
@@ -95,7 +113,9 @@ test('Home hides elapsed time on End and returns to idle three seconds after sav
   try {
     watch.mockResolvedValue({ remove: jest.fn() });
     let finishSave!: () => void;
-    const saving = new Promise<void>(resolve => { finishSave = resolve; });
+    const saving = new Promise<void>((resolve) => {
+      finishSave = resolve;
+    });
     jest.mocked(cloudTrips.saveTrip).mockReturnValueOnce(saving);
 
     await renderHome();
@@ -108,13 +128,19 @@ test('Home hides elapsed time on End and returns to idle three seconds after sav
     expect(screen.queryByText('Trip saved')).toBeNull();
     expect(screen.getByText('Start Trip')).toBeDisabled();
 
-    await act(async () => { finishSave(); });
+    await act(async () => {
+      finishSave();
+    });
     expect(screen.getByText('Trip saved')).toBeTruthy();
     expect(screen.queryByText(/^Elapsed time: /)).toBeNull();
-    await act(async () => { jest.advanceTimersByTime(2999); });
+    await act(async () => {
+      jest.advanceTimersByTime(2999);
+    });
     expect(screen.getByText('Trip saved')).toBeTruthy();
     expect(screen.getByText('Start Trip')).toBeEnabled();
-    await act(async () => { jest.advanceTimersByTime(1); });
+    await act(async () => {
+      jest.advanceTimersByTime(1);
+    });
     expect(screen.getByText('No active trip')).toBeTruthy();
     expect(screen.getByText('Start Trip')).toBeEnabled();
   } finally {
@@ -126,7 +152,8 @@ test('Home hides elapsed time on End and returns to idle three seconds after sav
 test('successful Retry Save changes Home from Save failed to Trip saved', async () => {
   watch.mockResolvedValue({ remove: jest.fn() });
   jest.mocked(cloudTrips.saveTrip).mockRejectedValueOnce(Error('offline'));
-  await renderHome(); await screen.findByText('No active trip');
+  await renderHome();
+  await screen.findByText('No active trip');
   await fireEvent.press(screen.getByText('Start Trip'));
   await screen.findByText('Trip in progress');
   await fireEvent.press(screen.getByText('End Trip'));
@@ -140,15 +167,22 @@ test('successful Retry Save changes Home from Save failed to Trip saved', async 
   expect(screen.getByText('Start Trip')).toBeEnabled();
 });
 
-
 test('Home Retry Save explains permanent deletion and enables a new recording', async () => {
   watch.mockResolvedValue({ remove: jest.fn() });
-  jest.mocked(cloudTrips.saveTrip).mockRejectedValueOnce(Error('offline')).mockRejectedValueOnce(new DeletedTripError());
-  await renderHome(); await screen.findByText('No active trip');
-  await fireEvent.press(screen.getByText('Start Trip')); await screen.findByText('Trip in progress');
-  await fireEvent.press(screen.getByText('End Trip')); await screen.findByText('Save failed');
+  jest
+    .mocked(cloudTrips.saveTrip)
+    .mockRejectedValueOnce(Error('offline'))
+    .mockRejectedValueOnce(new DeletedTripError());
+  await renderHome();
+  await screen.findByText('No active trip');
+  await fireEvent.press(screen.getByText('Start Trip'));
+  await screen.findByText('Trip in progress');
+  await fireEvent.press(screen.getByText('End Trip'));
+  await screen.findByText('Save failed');
   await fireEvent.press(screen.getByText('Retry Save'));
-  expect(await screen.findByText('This trip was deleted. You can start a new recording.')).toBeTruthy();
+  expect(
+    await screen.findByText('This trip was deleted. You can start a new recording.'),
+  ).toBeTruthy();
   expect(screen.getByText('No active trip')).toBeTruthy();
   expect(screen.getByText('Start Trip')).toBeEnabled();
   expect(screen.queryByText('Retry Save')).toBeNull();

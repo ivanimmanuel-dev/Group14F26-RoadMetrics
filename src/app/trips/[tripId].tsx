@@ -24,10 +24,7 @@ import { cloudTrips } from '@/storage/cloud-trips';
 
 type Result = Awaited<ReturnType<typeof loadTripWithStatistics>>;
 type ScreenState =
-  | { kind: 'loading' }
-  | { kind: 'missing' }
-  | { kind: 'error' }
-  | { kind: 'ready'; result: Result };
+  { kind: 'loading' } | { kind: 'missing' } | { kind: 'error' } | { kind: 'ready'; result: Result };
 
 export default function SavedTripScreen() {
   const params = useLocalSearchParams<{ tripId?: string; driverProfileId?: string }>();
@@ -40,21 +37,28 @@ function SavedTripDetails({ tripId, profileId }: { tripId: string; profileId: st
   const [state, setState] = useState<ScreenState>({ kind: 'loading' });
   const [attempt, setAttempt] = useState(0);
 
-  useFocusEffect(useCallback(() => {
-    let active = true;
-    loadTripWithStatistics(cloudTrips.getTrip, profileId, tripId)
-      .then(result => { if (active) setState({ kind: 'ready', result }); })
-      .catch(error => {
-        if (active) setState({ kind: error instanceof SavedTripNotFoundError ? 'missing' : 'error' });
-      });
-    return () => { active = false; };
-  // Retry changes the callback so the focused screen starts a new load.
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [profileId, tripId, attempt]));
+  useFocusEffect(
+    useCallback(() => {
+      let active = true;
+      loadTripWithStatistics(cloudTrips.getTrip, profileId, tripId)
+        .then((result) => {
+          if (active) setState({ kind: 'ready', result });
+        })
+        .catch((error) => {
+          if (active)
+            setState({ kind: error instanceof SavedTripNotFoundError ? 'missing' : 'error' });
+        });
+      return () => {
+        active = false;
+      };
+      // Retry changes the callback so the focused screen starts a new load.
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [profileId, tripId, attempt]),
+  );
 
   function retry() {
     setState({ kind: 'loading' });
-    setAttempt(value => value + 1);
+    setAttempt((value) => value + 1);
   }
 
   return (
@@ -64,25 +68,30 @@ function SavedTripDetails({ tripId, profileId }: { tripId: string; profileId: st
         {state.kind === 'missing' ? (
           <StateMessage
             title="Trip not available"
-            message="This trip does not exist, or you do not have access to it. Go back to choose another trip."
+            message="This trip may have been deleted or belong to another account."
           />
         ) : null}
         {state.kind === 'error' ? (
           <StateMessage
             isError
             title="Trip could not be loaded"
-            message="This trip could not be opened. Try again, or go back to your trips."
+            message="Check your connection and try again."
             actionLabel="Try again"
             onAction={retry}
           />
         ) : null}
-        {state.kind === 'ready' ? <>
-          <TripDetails result={state.result} />
-          <DeleteTripControl trip={state.result.trip} onDeleted={() => {
-            setState({ kind: 'missing' });
-            router.replace('/trips');
-          }} />
-        </> : null}
+        {state.kind === 'ready' ? (
+          <>
+            <TripDetails result={state.result} />
+            <DeleteTripControl
+              trip={state.result.trip}
+              onDeleted={() => {
+                setState({ kind: 'missing' });
+                router.replace('/trips');
+              }}
+            />
+          </>
+        ) : null}
       </ScrollView>
     </ScreenSafeArea>
   );
@@ -93,20 +102,29 @@ function TripDetails({ result }: { result: Result }) {
   const title = trip.isExample ? 'Example trip' : tripTitle(trip.startedAt);
   const route = useMemo(() => buildTripRoute(trip), [trip]);
   const interrupted = (trip.interruptions?.length ?? 0) > 0;
-  const routeNote = route.points.length === 0 ? null : interrupted
-    ? 'Location tracking paused during this trip'
-    : route.hasGaps ? 'Some sections of this route are missing.' : null;
+  const routeNote =
+    route.points.length === 0
+      ? null
+      : interrupted
+        ? 'Location tracking paused during this trip'
+        : route.hasGaps
+          ? 'Some sections of this route are missing.'
+          : null;
 
   return (
     <>
       <View style={styles.tripHeader}>
         <View style={styles.headerRow}>
-          <Text accessibilityRole="header" style={styles.tripTitle}>{title}</Text>
+          <Text accessibilityRole="header" style={styles.tripTitle}>
+            {title}
+          </Text>
           <Text style={styles.badge}>{trip.source === 'gps' ? 'Recorded' : 'Imported'}</Text>
         </View>
         <Text style={styles.date}>
           {trip.startedAt
-            ? formatLongDate(trip.startedAt, { locale: 'en-GB' }) + ' at ' + formatTime(trip.startedAt, { locale: 'en-US' }).toLowerCase()
+            ? formatLongDate(trip.startedAt, { locale: 'en-GB' }) +
+              ' at ' +
+              formatTime(trip.startedAt, { locale: 'en-US' }).toLowerCase()
             : 'Date unavailable'}
         </Text>
       </View>
@@ -129,22 +147,32 @@ function TripDetails({ result }: { result: Result }) {
       </View>
 
       <View style={styles.timeline}>
-        <Text accessibilityRole="header" style={styles.section}>Trip timeline</Text>
+        <Text accessibilityRole="header" style={styles.section}>
+          Trip timeline
+        </Text>
         <TimelineRow connected label="Trip started" value={formatTimeWithSeconds(trip.startedAt)} />
         <TimelineRow label="Trip ended" value={formatTimeWithSeconds(trip.endedAt)} />
       </View>
 
       <Pressable
         accessibilityRole="button"
-        onPress={() => router.push({
-          pathname: '/trips/analysis/[tripId]',
-          params: { tripId: trip.id, driverProfileId: trip.driverProfileId },
-        })}
-        style={({ pressed }) => [styles.analysisButton, pressed && styles.pressed]}>
+        onPress={() =>
+          router.push({
+            pathname: '/trips/analysis/[tripId]',
+            params: { tripId: trip.id, driverProfileId: trip.driverProfileId },
+          })
+        }
+        style={({ pressed }) => [styles.analysisButton, pressed && styles.pressed]}
+      >
         <View style={styles.analysisIcon}>
           <Svg aria-hidden width={19} height={19} viewBox="0 0 24 24" fill="none">
-            <Path d="M4 4v16h16M8 15l4-4 3 2 5-6" stroke={Palette.navyText}
-              strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" />
+            <Path
+              d="M4 4v16h16M8 15l4-4 3 2 5-6"
+              stroke={Palette.navyText}
+              strokeWidth={1.8}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
           </Svg>
         </View>
         <Text style={styles.analysisButtonText}>View driving analysis</Text>
@@ -153,7 +181,15 @@ function TripDetails({ result }: { result: Result }) {
   );
 }
 
-function TimelineRow({ label, value, connected = false }: { label: string; value: string; connected?: boolean }) {
+function TimelineRow({
+  label,
+  value,
+  connected = false,
+}: {
+  label: string;
+  value: string;
+  connected?: boolean;
+}) {
   return (
     <View style={styles.timelineRow}>
       <View style={styles.timelineTrack} aria-hidden>
@@ -170,10 +206,28 @@ function TimelineRow({ label, value, connected = false }: { label: string; value
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: Palette.background },
-  content: { padding: 20, paddingBottom: 48, gap: 16, width: '100%', maxWidth: 680, alignSelf: 'center' },
+  content: {
+    padding: 20,
+    paddingBottom: 48,
+    gap: 16,
+    width: '100%',
+    maxWidth: 680,
+    alignSelf: 'center',
+  },
   tripHeader: { gap: 4 },
-  tripTitle: { flexShrink: 1, fontSize: 28, fontWeight: '800', letterSpacing: -0.6, color: Palette.text },
-  headerRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12 },
+  tripTitle: {
+    flexShrink: 1,
+    fontSize: 28,
+    fontWeight: '800',
+    letterSpacing: -0.6,
+    color: Palette.text,
+  },
+  headerRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    gap: 12,
+  },
   date: { fontSize: 15, color: Palette.textSecondary },
   badge: {
     fontSize: 12,
@@ -185,17 +239,49 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   tiles: { flexDirection: 'row', gap: 12 },
-  tile: { flex: 1, minWidth: 0, alignItems: 'stretch', justifyContent: 'center', backgroundColor: Palette.surface, borderRadius: 18, paddingVertical: 16, paddingHorizontal: 10, gap: 5 },
-  tileValue: { fontSize: 24, fontWeight: '800', letterSpacing: -0.4, textAlign: 'center', color: Palette.text, fontVariant: ['tabular-nums'] },
+  tile: {
+    flex: 1,
+    minWidth: 0,
+    alignItems: 'stretch',
+    justifyContent: 'center',
+    backgroundColor: Palette.surface,
+    borderRadius: 18,
+    paddingVertical: 16,
+    paddingHorizontal: 10,
+    gap: 5,
+  },
+  tileValue: {
+    fontSize: 24,
+    fontWeight: '800',
+    letterSpacing: -0.4,
+    textAlign: 'center',
+    color: Palette.text,
+    fontVariant: ['tabular-nums'],
+  },
   tileLabel: { fontSize: 13, textAlign: 'center', color: Palette.textSecondary },
   tileUnit: { fontSize: 13, fontWeight: '600', letterSpacing: 0, color: Palette.textSecondary },
   section: { fontSize: 16, fontWeight: '700', color: Palette.text },
-  routeNote: { backgroundColor: Palette.amberSoft, color: Palette.amber, borderRadius: Radius.control, paddingHorizontal: 12, paddingVertical: 9, fontSize: 13, lineHeight: 18, textAlign: 'center' },
+  routeNote: {
+    backgroundColor: Palette.amberSoft,
+    color: Palette.amber,
+    borderRadius: Radius.control,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+    fontSize: 13,
+    lineHeight: 18,
+    textAlign: 'center',
+  },
   timeline: { gap: 12, paddingVertical: 4 },
   timelineEntry: { flex: 1, minWidth: 0, gap: 3 },
   timelineRow: { flexDirection: 'row', gap: 10, paddingLeft: 4 },
   timelineTrack: { width: 12, alignItems: 'center' },
-  timelineConnector: { position: 'absolute', width: 1, top: 9, bottom: -21, backgroundColor: Palette.border },
+  timelineConnector: {
+    position: 'absolute',
+    width: 1,
+    top: 9,
+    bottom: -21,
+    backgroundColor: Palette.border,
+  },
   dot: { width: 8, height: 8, marginTop: 5, borderRadius: 4, backgroundColor: Palette.teal },
   timelineLabel: { fontSize: 15, fontWeight: '600', color: Palette.text },
   timelineValue: { fontSize: 14, color: Palette.textSecondary },
@@ -210,5 +296,10 @@ const styles = StyleSheet.create({
   },
   analysisIcon: { position: 'absolute', left: 16 },
   pressed: { opacity: 0.8 },
-  analysisButtonText: { textAlign: 'center', fontSize: 16, fontWeight: '600', color: Palette.navyText },
+  analysisButtonText: {
+    textAlign: 'center',
+    fontSize: 16,
+    fontWeight: '600',
+    color: Palette.navyText,
+  },
 });

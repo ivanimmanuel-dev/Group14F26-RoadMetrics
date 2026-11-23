@@ -8,7 +8,10 @@ type Storage = {
 };
 type Entry = { ownerId: string; createdAt: string; trip: Trip };
 export class DeletedTripError extends Error {
-  constructor() { super('This trip was deleted and cannot be saved again.'); this.name = 'DeletedTripError'; }
+  constructor() {
+    super('This trip was deleted and cannot be saved again.');
+    this.name = 'DeletedTripError';
+  }
 }
 
 export function createPendingTripStore(
@@ -27,34 +30,44 @@ export function createPendingTripStore(
   function upload(ownerId: string, entry: Entry, raw: string): Promise<boolean> {
     const itemKey = key(ownerId, entry.trip.id);
     const previous = uploads.get(itemKey) ?? Promise.resolve();
-    const next = previous.catch(() => undefined).then(async () => {
-      // Skip snapshots replaced or saved while waiting to upload.
-      const current = await run(async () => {
-        const deleted = await storage.getItem(deletedKey(ownerId, entry.trip.id));
-        if (deleted) {
-          if (JSON.parse(deleted).driverProfileId === entry.trip.driverProfileId) {
-            const raw = await storage.getItem(itemKey);
-            if (raw) {
-              const current = JSON.parse(raw) as Entry;
-              if (current.ownerId === ownerId && current.trip?.id === entry.trip.id
-                && current.trip.driverProfileId === entry.trip.driverProfileId) await storage.removeItem(itemKey);
+    const next = previous
+      .catch(() => undefined)
+      .then(async () => {
+        // Skip snapshots replaced or saved while waiting to upload.
+        const current = await run(async () => {
+          const deleted = await storage.getItem(deletedKey(ownerId, entry.trip.id));
+          if (deleted) {
+            if (JSON.parse(deleted).driverProfileId === entry.trip.driverProfileId) {
+              const raw = await storage.getItem(itemKey);
+              if (raw) {
+                const current = JSON.parse(raw) as Entry;
+                if (
+                  current.ownerId === ownerId &&
+                  current.trip?.id === entry.trip.id &&
+                  current.trip.driverProfileId === entry.trip.driverProfileId
+                )
+                  await storage.removeItem(itemKey);
+              }
+              throw new DeletedTripError();
             }
-            throw new DeletedTripError();
+            return null;
           }
-          return null;
-        }
-        return storage.getItem(itemKey);
+          return storage.getItem(itemKey);
+        });
+        if (current !== raw) return false;
+        await send(ownerId, entry.trip);
+        await run(async () => {
+          // A newer save of this ID must not be erased by an older acknowledgement.
+          if ((await storage.getItem(itemKey)) === raw) await storage.removeItem(itemKey);
+        });
+        return true;
       });
-      if (current !== raw) return false;
-      await send(ownerId, entry.trip);
-      await run(async () => {
-        // A newer save of this ID must not be erased by an older acknowledgement.
-        if (await storage.getItem(itemKey) === raw) await storage.removeItem(itemKey);
-      });
-      return true;
-    });
     uploads.set(itemKey, next);
-    void next.finally(() => { if (uploads.get(itemKey) === next) uploads.delete(itemKey); }).catch(() => undefined);
+    void next
+      .finally(() => {
+        if (uploads.get(itemKey) === next) uploads.delete(itemKey);
+      })
+      .catch(() => undefined);
     return next;
   }
   function prefix(ownerId: string) {
@@ -69,23 +82,27 @@ export function createPendingTripStore(
     return `roadmetrics:deleted:v1:${encodeURIComponent(ownerId)}:${encodeURIComponent(tripId)}`;
   }
   async function entries(ownerId: string): Promise<Entry[]> {
-    const keys = (await storage.getAllKeys())
-      .filter(value => value.startsWith(prefix(ownerId)));
+    const keys = (await storage.getAllKeys()).filter((value) => value.startsWith(prefix(ownerId)));
     const results: Entry[] = [];
     for (const itemKey of keys) {
       const raw = await storage.getItem(itemKey);
       if (raw === null) continue;
       const entry = JSON.parse(raw) as Entry;
-      if (!entry || entry.ownerId !== ownerId || !entry.trip
-        || typeof entry.trip.id !== 'string'
-        || !Array.isArray(entry.trip.samples)
-        || itemKey !== key(ownerId, entry.trip.id)) {
+      if (
+        !entry ||
+        entry.ownerId !== ownerId ||
+        !entry.trip ||
+        typeof entry.trip.id !== 'string' ||
+        !Array.isArray(entry.trip.samples) ||
+        itemKey !== key(ownerId, entry.trip.id)
+      ) {
         throw new Error('A pending trip could not be read. Its draft was retained.');
       }
       results.push(entry);
     }
-    return results.sort((a, b) =>
-      a.createdAt.localeCompare(b.createdAt) || a.trip.id.localeCompare(b.trip.id));
+    return results.sort(
+      (a, b) => a.createdAt.localeCompare(b.createdAt) || a.trip.id.localeCompare(b.trip.id),
+    );
   }
   return {
     save(ownerId: string, trip: Trip): Promise<void> {
@@ -97,27 +114,33 @@ export function createPendingTripStore(
       return run(async () => {
         if (await storage.getItem(deletedKey(ownerId, entry.trip.id))) throw new DeletedTripError();
         await storage.setItem(itemKey, raw);
-      })
-        .then(async () => { await upload(ownerId, entry, raw); });
+      }).then(async () => {
+        await upload(ownerId, entry, raw);
+      });
     },
     list(ownerId: string): Promise<Trip[]> {
-      return run(async () => (await entries(ownerId)).map(entry => entry.trip));
+      return run(async () => (await entries(ownerId)).map((entry) => entry.trip));
     },
     markDeleted(ownerId: string, driverProfileId: string, tripId: string): Promise<void> {
       return run(async () => {
         // Called only after the server confirms deletion. Retain this small
         // account-scoped marker so stale UI/drafts cannot enqueue the ID again.
         await storage.setItem(deletedKey(ownerId, tripId), JSON.stringify({ driverProfileId }));
-        const itemKey = key(ownerId, tripId), raw = await storage.getItem(itemKey);
+        const itemKey = key(ownerId, tripId),
+          raw = await storage.getItem(itemKey);
         if (!raw) return;
         const entry = JSON.parse(raw) as Entry;
-        if (entry.ownerId === ownerId && entry.trip?.id === tripId && entry.trip.driverProfileId === driverProfileId) {
+        if (
+          entry.ownerId === ownerId &&
+          entry.trip?.id === tripId &&
+          entry.trip.driverProfileId === driverProfileId
+        ) {
           await storage.removeItem(itemKey);
         }
       });
     },
     retry(ownerId: string): Promise<{ saved: number; failed: number; deletedIds?: string[] }> {
-      return run(() => entries(ownerId)).then(async queued => {
+      return run(() => entries(ownerId)).then(async (queued) => {
         let saved = 0;
         let failed = 0;
         const deletedIds: string[] = [];

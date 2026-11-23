@@ -10,12 +10,25 @@ type Status = 'loading' | 'missing' | 'pending' | 'failed' | 'load-failed';
 const messages: Record<Status, { title: string; message: string }> = {
   loading: { title: 'Checking analysis', message: 'Looking for a saved result.' },
   missing: { title: 'No saved analysis', message: 'Analyze this trip to save its result.' },
-  pending: { title: 'Analyzing trip', message: 'You can still review the trip while its analysis is saved.' },
-  failed: { title: 'Analysis could not be saved', message: 'The trip is still saved. You can retry its analysis.' },
-  'load-failed': { title: 'Analysis status unavailable', message: 'The saved trip is available. Try loading its analysis status again.' },
+  pending: {
+    title: 'Analyzing trip',
+    message: 'You can still review the trip while its analysis is saved.',
+  },
+  failed: {
+    title: 'Analysis could not be saved',
+    message: 'The trip is still saved. You can retry its analysis.',
+  },
+  'load-failed': {
+    title: 'Analysis status unavailable',
+    message: 'The saved trip is available. Try loading its analysis status again.',
+  },
 };
 
-export function TripAnalysisStatus({ profileId, tripId, onAnalysisSaved }: {
+export function TripAnalysisStatus({
+  profileId,
+  tripId,
+  onAnalysisSaved,
+}: {
   profileId: string;
   tripId: string;
   onAnalysisSaved: () => void;
@@ -53,25 +66,33 @@ export function TripAnalysisStatus({ profileId, tripId, onAnalysisSaved }: {
     }
 
     void readStatus();
-    return () => { active = false; };
+    return () => {
+      active = false;
+    };
   }, [profileId, tripId, attempt, retryResult, onAnalysisSaved]);
 
   function runAnalysis() {
     setStatus('pending');
-    const result = savedTripAnalysis.getPending(profileId, tripId)
-      ?? savedTripAnalysis.enqueue(profileId, tripId);
+    const result =
+      savedTripAnalysis.getPending(profileId, tripId) ??
+      savedTripAnalysis.enqueue(profileId, tripId);
     setRetryResult(result);
   }
 
   function refresh() {
     setStatus('loading');
     setRetryResult(null);
-    setAttempt(value => value + 1);
+    setAttempt((value) => value + 1);
   }
 
-  const actionLabel = status === 'missing' ? 'Analyze trip'
-    : status === 'failed' ? 'Retry analysis'
-    : status === 'load-failed' ? 'Try again' : undefined;
+  const actionLabel =
+    status === 'missing'
+      ? 'Analyze trip'
+      : status === 'failed'
+        ? 'Retry analysis'
+        : status === 'load-failed'
+          ? 'Try again'
+          : undefined;
 
   return (
     <StateMessage

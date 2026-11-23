@@ -21,11 +21,17 @@ export function createDriverProfileService(
     return id;
   }
   async function sameAccount(id: string) {
-    if (await currentOwner() !== id) throw new Error('The signed-in account changed. Reload your profiles.');
+    if ((await currentOwner()) !== id)
+      throw new Error('The signed-in account changed. Reload your profiles.');
   }
   function owned(profile: DriverProfile, id: string) {
-    if (!profile || typeof profile.id !== 'string' || !profile.id
-      || profile.account_id !== id || typeof profile.display_name !== 'string') {
+    if (
+      !profile ||
+      typeof profile.id !== 'string' ||
+      !profile.id ||
+      profile.account_id !== id ||
+      typeof profile.display_name !== 'string'
+    ) {
       throw new Error('The driver profile is not available for this account.');
     }
     return profile;
@@ -35,7 +41,7 @@ export function createDriverProfileService(
       const id = await owner();
       const profiles = await repository.list(id);
       await sameAccount(id);
-      return profiles.map(profile => owned(profile, id));
+      return profiles.map((profile) => owned(profile, id));
     },
     async create(displayName: string): Promise<DriverProfile> {
       const name = validateDriverDisplayName(displayName);
@@ -50,7 +56,8 @@ export function createDriverProfileService(
       const id = await owner();
       const profile = await repository.rename(id, profileId, name);
       await sameAccount(id);
-      if (!profile || profile.id !== profileId) throw new Error('The driver profile is not available for this account.');
+      if (!profile || profile.id !== profileId)
+        throw new Error('The driver profile is not available for this account.');
       return owned(profile, id);
     },
   };

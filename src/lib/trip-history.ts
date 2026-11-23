@@ -3,7 +3,10 @@ import { calculateTripStatistics } from '@/lib/trip-statistics';
 import type { TripAnalysis } from '@/types/driving-analysis';
 import type { Trip, TripSource, TripStatus } from '@/types/trip';
 
-export type TripHistoryEntry = Pick<Trip, 'id' | 'startedAt' | 'endedAt' | 'source' | 'status' | 'isExample'> & {
+export type TripHistoryEntry = Pick<
+  Trip,
+  'id' | 'startedAt' | 'endedAt' | 'source' | 'status' | 'isExample'
+> & {
   analysis?: Pick<TripAnalysis, 'status' | 'score'> | null;
 };
 
@@ -41,7 +44,7 @@ function startTime(row: TripHistoryRow): number {
 
 // Newest first. A trip id appears once even if it is passed in twice.
 export function buildTripHistory(trips: readonly TripHistoryEntry[]): TripHistoryRow[] {
-  const byId = new Map(trips.map(trip => [trip.id, trip]));
+  const byId = new Map(trips.map((trip) => [trip.id, trip]));
   const rows = [...byId.values()].map((trip): TripHistoryRow => ({
     id: trip.id,
     title: trip.isExample ? 'Example trip' : tripTitle(trip.startedAt),
@@ -56,8 +59,11 @@ export function buildTripHistory(trips: readonly TripHistoryEntry[]): TripHistor
   return rows.sort((a, b) => startTime(b) - startTime(a));
 }
 
-export function filterTripHistory(rows: readonly TripHistoryRow[], filter: TripHistoryFilter): TripHistoryRow[] {
-  return filter === 'all' ? [...rows] : rows.filter(row => row.source === filter);
+export function filterTripHistory(
+  rows: readonly TripHistoryRow[],
+  filter: TripHistoryFilter,
+): TripHistoryRow[] {
+  return filter === 'all' ? [...rows] : rows.filter((row) => row.source === filter);
 }
 
 export function groupByMonth(rows: readonly TripHistoryRow[]): TripHistoryGroup[] {
@@ -69,24 +75,4 @@ export function groupByMonth(rows: readonly TripHistoryRow[]): TripHistoryGroup[
     else groups.push({ heading, rows: [row] });
   }
   return groups;
-}
-
-export async function loadTripHistory(
-  listTrips: (driverProfileId: string) => Promise<readonly TripHistoryEntry[]>,
-  driverProfileId: string,
-): Promise<TripHistoryRow[]> {
-  return buildTripHistory(await listTrips(driverProfileId));
-}
-
-export function collectionNotices(trip: Trip): string[] {
-  const notices: string[] = [];
-  if (trip.status === 'interrupted') notices.push('Recording was interrupted, so part of this trip may be missing.');
-  if (trip.samples.length === 0) {
-    notices.push('This trip has no readings.');
-  } else if (trip.samples.every(s => s.latitude === null || s.longitude === null)) {
-    notices.push('No location readings were recorded, so the route is unavailable.');
-  } else if (trip.samples.some(s => s.latitude === null || s.longitude === null || s.speed === null)) {
-    notices.push('Some readings are missing.');
-  }
-  return notices;
 }

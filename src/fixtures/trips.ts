@@ -1,6 +1,6 @@
 import type { Trip } from '../types/trip';
 
-/** Synthetic development data for the story #22 acceptance example. */
+/** Short example trip for the empty-history action. */
 export const statisticsExampleTrip: Trip = {
   id: '00000000-0000-4000-8000-000000000001',
   driverProfileId: '00000000-0000-4000-8000-000000000002',

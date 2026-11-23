@@ -4,20 +4,30 @@ import { analyzeTrip, detectDrivingEvents } from '../src/lib/driving-analysis.ts
 import { validateTripQuality } from '../src/lib/trip-quality.ts';
 
 const base = Date.parse('2026-11-11T12:00:00Z');
-const at = seconds => new Date(base + seconds * 1000).toISOString();
+const at = (seconds) => new Date(base + seconds * 1000).toISOString();
 
 function trip(speeds, times = speeds.map((_, index) => index), duration = times.at(-1)) {
   return {
-    id: 'trip', driverProfileId: 'driver', source: 'gps', status: 'saved',
-    startedAt: at(0), endedAt: duration === undefined ? null : at(duration),
+    id: 'trip',
+    driverProfileId: 'driver',
+    source: 'gps',
+    status: 'saved',
+    startedAt: at(0),
+    endedAt: duration === undefined ? null : at(duration),
     samples: speeds.map((speed, sequence) => ({
-      sequence, observedAt: at(times[sequence]), latitude: 43, longitude: -80,
-      speed, speedUnit: 'm/s', source: 'gps', qualityFlags: [],
+      sequence,
+      observedAt: at(times[sequence]),
+      latitude: 43,
+      longitude: -80,
+      speed,
+      speedUnit: 'm/s',
+      source: 'gps',
+      qualityFlags: [],
     })),
   };
 }
 
-const events = input => detectDrivingEvents(validateTripQuality(input));
+const events = (input) => detectDrivingEvents(validateTripQuality(input));
 
 test('acceleration includes equality, groups a run and retains its evidence', () => {
   const input = trip([0, 2.9, 3, 6, 9, 12]);
@@ -25,11 +35,21 @@ test('acceleration includes equality, groups a run and retains its evidence', ()
   const result = events(input);
   assert.equal(result.length, 1);
   assert.deepEqual(result[0], {
-    kind: 'acceleration', startedAt: at(2), endedAt: at(5),
-    ruleVersion: 'prototype-v1', unit: 'm/s²', threshold: 3, peakValue: 3,
-    intervals: [2, 3, 4].map(index => ({
-      fromSequence: index, toSequence: index + 1, startedAt: at(index), endedAt: at(index + 1),
-      startSpeedMps: input.samples[index].speed, endSpeedMps: input.samples[index + 1].speed, value: 3,
+    kind: 'acceleration',
+    startedAt: at(2),
+    endedAt: at(5),
+    ruleVersion: 'prototype-v1',
+    unit: 'm/s²',
+    threshold: 3,
+    peakValue: 3,
+    intervals: [2, 3, 4].map((index) => ({
+      fromSequence: index,
+      toSequence: index + 1,
+      startedAt: at(index),
+      endedAt: at(index + 1),
+      startSpeedMps: input.samples[index].speed,
+      endSpeedMps: input.samples[index + 1].speed,
+      value: 3,
     })),
   });
   assert.deepEqual(input, before);
@@ -76,8 +96,14 @@ test('kilometres per hour meet the inclusive acceleration and braking cutoffs', 
     for (const sample of input.samples) sample.speedUnit = 'km/h';
   }
 
-  assert.deepEqual(events(acceleration).map(event => event.kind), ['acceleration']);
-  assert.deepEqual(events(braking).map(event => event.kind), ['braking']);
+  assert.deepEqual(
+    events(acceleration).map((event) => event.kind),
+    ['acceleration'],
+  );
+  assert.deepEqual(
+    events(braking).map((event) => event.kind),
+    ['braking'],
+  );
 });
 
 test('kilometres per hour just below the acceleration and braking cutoffs stay out', () => {
@@ -93,12 +119,21 @@ test('kilometres per hour just below the acceleration and braking cutoffs stay o
 
 test('gaps, interruptions, non-positive elapsed time and unavailable speed split episodes', () => {
   const gap = trip([0, 3, 6, 0, 3, 6], [0, 1, 2, 13, 14, 15]);
-  assert.deepEqual(events(gap).map(event => event.startedAt), [at(0), at(13)]);
+  assert.deepEqual(
+    events(gap).map((event) => event.startedAt),
+    [at(0), at(13)],
+  );
   const interrupted = trip([0, 3, 6, 9, 12, 15]);
   interrupted.interruptions = [{ startedAt: at(2.1), endedAt: at(2.9), reason: 'background' }];
-  assert.deepEqual(events(interrupted).map(event => event.startedAt), [at(0), at(3)]);
+  assert.deepEqual(
+    events(interrupted).map((event) => event.startedAt),
+    [at(0), at(3)],
+  );
   const duplicate = trip([0, 3, 6, 9, 12, 15], [0, 1, 2, 2, 3, 4]);
-  assert.deepEqual(events(duplicate).map(event => event.startedAt), [at(0), at(2)]);
+  assert.deepEqual(
+    events(duplicate).map((event) => event.startedAt),
+    [at(0), at(2)],
+  );
   assert.deepEqual(events(trip([0, 3, null, 9, 12])), []);
 });
 
@@ -109,7 +144,14 @@ test('deductions reconcile to 83 for two acceleration episodes and one braking e
   assert.equal(result.status, 'complete');
   assert.equal(result.score, 83);
   assert.equal(result.speedCoverage, 1);
-  assert.deepEqual(result.deductions.map(d => [d.eventCount, d.deductedPoints]), [[2, 10], [1, 7], [0, 0]]);
+  assert.deepEqual(
+    result.deductions.map((d) => [d.eventCount, d.deductedPoints]),
+    [
+      [2, 10],
+      [1, 7],
+      [0, 0],
+    ],
+  );
   assert.deepEqual(analyzeTrip(input), result);
 });
 
@@ -118,7 +160,10 @@ test('the score reaches zero without deducting more than the available points', 
   const result = analyzeTrip(input);
   assert.equal(result.status, 'complete');
   assert.equal(result.score, 0);
-  assert.equal(result.deductions.reduce((sum, d) => sum + d.deductedPoints, 0), 100);
+  assert.equal(
+    result.deductions.reduce((sum, d) => sum + d.deductedPoints, 0),
+    100,
+  );
 });
 
 test('a complete trip with no events keeps 100, including at the duration and coverage boundaries', () => {

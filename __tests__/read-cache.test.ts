@@ -20,11 +20,18 @@ test('failed reads do not block retry', async () => {
 
 test('invalidation prevents an old in-flight request from repopulating the cache', async () => {
   let finish!: (value: number) => void;
-  const old = cachedRead('a', () => new Promise<number>(resolve => { finish = resolve; }));
+  const old = cachedRead(
+    'a',
+    () =>
+      new Promise<number>((resolve) => {
+        finish = resolve;
+      }),
+  );
   await Promise.resolve();
   invalidateReadCache();
   expect(await cachedRead('a', async () => 2)).toBe(2);
-  finish(1); await old;
+  finish(1);
+  await old;
   expect(await cachedRead('a', async () => 3)).toBe(2);
 });
 

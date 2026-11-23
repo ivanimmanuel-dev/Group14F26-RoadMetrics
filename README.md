@@ -46,9 +46,9 @@ npx tsc --noEmit
 
 ## Team
 
-| Member | Work |
-| --- | --- |
-| Ivan Immanuel Shaji | Statistics, event detection, scoring, sharing, offline recovery verification, and integration. |
-| Rabeh Rabih | Authentication, profiles, database storage, and permissions. |
-| Leslie Dountio Lontsi | Recording, CSV test data, driving progress, trip deletion, staff activity, and validation. |
-| Navkirat Kaur | Mobile screens, navigation, route maps, and analysis views. |
+| Member                | Work                                                                                           |
+| --------------------- | ---------------------------------------------------------------------------------------------- |
+| Ivan Immanuel Shaji   | Statistics, event detection, scoring, sharing, offline recovery verification, and integration. |
+| Rabeh Rabih           | Authentication, profiles, database storage, and permissions.                                   |
+| Leslie Dountio Lontsi | Recording, CSV test data, driving progress, trip deletion, staff activity, and validation.     |
+| Navkirat Kaur         | Mobile screens, navigation, route maps, and analysis views.                                    |

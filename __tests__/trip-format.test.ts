@@ -5,8 +5,6 @@ import {
   formatShortDate,
   formatSpeedKmh,
   formatTimeWithSeconds,
-  sourceLabel,
-  statusLabel,
   UNAVAILABLE,
 } from '@/lib/trip-format';
 
@@ -40,12 +38,5 @@ describe('trip formatting', () => {
     expect(formatTimeWithSeconds('2026-11-02T15:18:04Z', utc)).toMatch(/3:18:04/);
     expect(formatLongDate(null)).toBe(UNAVAILABLE);
     expect(formatLongDate('not a date')).toBe(UNAVAILABLE);
-  });
-
-  it('labels sources and statuses in words', () => {
-    expect(sourceLabel('gps')).toBe('Live');
-    expect(sourceLabel('csv')).toBe('Imported');
-    expect(statusLabel('interrupted')).toBe('Interrupted');
-    expect(statusLabel('save-failed')).toBe('Not saved');
   });
 });

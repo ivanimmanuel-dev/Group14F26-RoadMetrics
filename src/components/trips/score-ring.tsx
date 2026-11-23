@@ -11,7 +11,15 @@ const RADIUS = (SIZE - STROKE) / 2;
 const CIRCUMFERENCE = 2 * Math.PI * RADIUS;
 const AnimatedCircle = Animated.createAnimatedComponent(Circle);
 
-export default function ScoreRing({ score, maximum, caption = 'TRIP SCORE' }: { score: number | null; maximum: number; caption?: string }) {
+export default function ScoreRing({
+  score,
+  maximum,
+  caption = 'TRIP SCORE',
+}: {
+  score: number | null;
+  maximum: number;
+  caption?: string;
+}) {
   const navigation = useContext(NavigationContext);
   const fraction = score === null || maximum <= 0 ? 0 : Math.max(0, Math.min(1, score / maximum));
   const [fill] = useState(() => new Animated.Value(0));
@@ -21,14 +29,21 @@ export default function ScoreRing({ score, maximum, caption = 'TRIP SCORE' }: { 
   useEffect(() => {
     let active = true;
     let changed = false;
-    const subscription = AccessibilityInfo.addEventListener('reduceMotionChanged', enabled => {
+    const subscription = AccessibilityInfo.addEventListener('reduceMotionChanged', (enabled) => {
       changed = true;
       setReducedMotion(enabled);
     });
-    void AccessibilityInfo.isReduceMotionEnabled().then(enabled => {
-      if (active && !changed) setReducedMotion(enabled);
-    }).catch(() => { if (active && !changed) setReducedMotion(true); });
-    return () => { active = false; subscription.remove(); };
+    void AccessibilityInfo.isReduceMotionEnabled()
+      .then((enabled) => {
+        if (active && !changed) setReducedMotion(enabled);
+      })
+      .catch(() => {
+        if (active && !changed) setReducedMotion(true);
+      });
+    return () => {
+      active = false;
+      subscription.remove();
+    };
   }, []);
 
   useEffect(() => {
@@ -40,7 +55,7 @@ export default function ScoreRing({ score, maximum, caption = 'TRIP SCORE' }: { 
     // Refreshes with the same result leave the completed ring in place.
     const precision = Number.isInteger(score) ? 1 : 10;
     const listener = fill.addListener(({ value }) => {
-      const amount = fraction > 0 ? score * value / fraction : 0;
+      const amount = fraction > 0 ? (score * value) / fraction : 0;
       setDisplayScore(Math.round(amount * precision) / precision);
     });
     fill.setValue(0);
@@ -51,13 +66,19 @@ export default function ScoreRing({ score, maximum, caption = 'TRIP SCORE' }: { 
       useNativeDriver: false,
       isInteraction: false,
     });
-    animation.start(({ finished }) => { if (finished) setDisplayScore(score); });
+    animation.start(({ finished }) => {
+      if (finished) setDisplayScore(score);
+    });
     const unsubscribe = navigation?.addListener('blur', () => {
       animation.stop();
       fill.setValue(fraction);
       setDisplayScore(score);
     });
-    return () => { unsubscribe?.(); animation.stop(); fill.removeListener(listener); };
+    return () => {
+      unsubscribe?.();
+      animation.stop();
+      fill.removeListener(listener);
+    };
   }, [fill, fraction, maximum, navigation, reducedMotion, score]);
 
   const dashOffset = fill.interpolate({ inputRange: [0, 1], outputRange: [CIRCUMFERENCE, 0] });
@@ -66,7 +87,14 @@ export default function ScoreRing({ score, maximum, caption = 'TRIP SCORE' }: { 
   return (
     <View accessible accessibilityLabel={label} style={styles.ring}>
       <Svg width={SIZE} height={SIZE}>
-        <Circle cx={SIZE / 2} cy={SIZE / 2} r={RADIUS} stroke={Palette.border} strokeWidth={STROKE} fill="none" />
+        <Circle
+          cx={SIZE / 2}
+          cy={SIZE / 2}
+          r={RADIUS}
+          stroke={Palette.border}
+          strokeWidth={STROKE}
+          fill="none"
+        />
         <AnimatedCircle
           cx={SIZE / 2}
           cy={SIZE / 2}
@@ -82,7 +110,10 @@ export default function ScoreRing({ score, maximum, caption = 'TRIP SCORE' }: { 
         />
       </Svg>
       <View style={styles.center}>
-        <Text style={styles.score}>{score === null ? '--' : reducedMotion ? score : displayScore}{score !== null ? <Text style={styles.maximum}>/{maximum}</Text> : null}</Text>
+        <Text style={styles.score}>
+          {score === null ? '--' : reducedMotion ? score : displayScore}
+          {score !== null ? <Text style={styles.maximum}>/{maximum}</Text> : null}
+        </Text>
         <Text style={styles.caption}>{caption}</Text>
       </View>
     </View>

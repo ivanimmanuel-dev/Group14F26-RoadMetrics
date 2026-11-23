@@ -2,8 +2,12 @@ import { fireEvent, render, screen } from '@testing-library/react-native';
 import RouteMap from '@/components/trips/route-map';
 import type { TripRoute } from '@/lib/trip-route';
 
-jest.mock('@/components/screen-safe-area', () => ({ ScreenSafeArea: require('react-native').View }));
-jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 24, right: 0, bottom: 24, left: 0 }) }));
+jest.mock('@/components/screen-safe-area', () => ({
+  ScreenSafeArea: require('react-native').View,
+}));
+jest.mock('react-native-safe-area-context', () => ({
+  useSafeAreaInsets: () => ({ top: 24, right: 0, bottom: 24, left: 0 }),
+}));
 jest.mock('react-native-maps', () => {
   const React = require('react');
   const { View } = require('react-native');
@@ -23,7 +27,7 @@ const points = [
 ];
 
 test('the saved route preview expands into a zoomable map and closes back to the preview', async () => {
-  const route: TripRoute = { points, segments: [points], locatedReadings: 2, hasGaps: false };
+  const route: TripRoute = { points, segments: [points], hasGaps: false };
   await render(<RouteMap route={route} />);
 
   expect(screen.getByTestId('route-map')).toHaveProp('zoomEnabled', false);
@@ -38,7 +42,7 @@ test('the saved route preview expands into a zoomable map and closes back to the
 });
 
 test('a trip without a route has no expand control', async () => {
-  await render(<RouteMap route={{ points: [], segments: [], locatedReadings: 0, hasGaps: false }} />);
+  await render(<RouteMap route={{ points: [], segments: [], hasGaps: false }} />);
   expect(screen.getByText('Route unavailable')).toBeTruthy();
   expect(screen.queryByRole('button', { name: 'Expand route map' })).toBeNull();
 });

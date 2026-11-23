@@ -6,7 +6,17 @@ import { randomUUID } from 'expo-crypto';
 import { router, useFocusEffect } from 'expo-router';
 import { FadePressable } from '@/components/trips/fade-pressable';
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AccessibilityInfo, Animated, Easing, Platform, Pressable, SectionList, StyleSheet, Text, View } from 'react-native';
+import {
+  AccessibilityInfo,
+  Animated,
+  Easing,
+  Platform,
+  Pressable,
+  SectionList,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 
 import { ScreenSafeArea } from '@/components/screen-safe-area';
 import { LoadingMessage, StateMessage } from '@/components/trips/state-message';
@@ -32,9 +42,7 @@ const FILTERS: { value: TripHistoryFilter; label: string }[] = [
 ];
 
 type HistoryState =
-  | { kind: 'loading' }
-  | { kind: 'error' }
-  | { kind: 'ready'; rows: TripHistoryRow[] };
+  { kind: 'loading' } | { kind: 'error' } | { kind: 'ready'; rows: TripHistoryRow[] };
 
 export default function TripsScreen() {
   const profile = useSelectedDriverProfile();
@@ -54,9 +62,14 @@ function SelectedDriverTrips({ profile }: { profile: DriverProfile }) {
 
   useEffect(() => {
     let mounted = true;
-    const subscription = AccessibilityInfo.addEventListener('reduceMotionChanged', setReducedMotion);
+    const subscription = AccessibilityInfo.addEventListener(
+      'reduceMotionChanged',
+      setReducedMotion,
+    );
     void AccessibilityInfo.isReduceMotionEnabled()
-      .then(enabled => { if (mounted) setReducedMotion(enabled); })
+      .then((enabled) => {
+        if (mounted) setReducedMotion(enabled);
+      })
       .catch(() => {});
     return () => {
       mounted = false;
@@ -65,7 +78,7 @@ function SelectedDriverTrips({ profile }: { profile: DriverProfile }) {
   }, []);
 
   useEffect(() => {
-    const selectedIndex = FILTERS.findIndex(item => item.value === filter);
+    const selectedIndex = FILTERS.findIndex((item) => item.value === filter);
     if (reducedMotion || !filterTrackWidth) {
       filterPosition.setValue(selectedIndex);
       return;
@@ -81,28 +94,42 @@ function SelectedDriverTrips({ profile }: { profile: DriverProfile }) {
     return () => slide.stop();
   }, [filter, filterPosition, filterTrackWidth, reducedMotion]);
 
-  const historySnapshot = useRef<{ entries: readonly TripHistoryEntry[]; rows: TripHistoryRow[] } | null>(null);
+  const historySnapshot = useRef<{
+    entries: readonly TripHistoryEntry[];
+    rows: TripHistoryRow[];
+  } | null>(null);
   const historyRequest = useRef(0);
   // Reuse the formatted list when an owned cache read returns the same snapshot.
-  const load = useCallback(async (propagateError = false) => {
-    const request = ++historyRequest.current;
-    try {
-      const entries = await cloudTrips.listTripSummaries(profile.id);
-      if (request !== historyRequest.current) return;
-      const rows = historySnapshot.current?.entries === entries
-        ? historySnapshot.current.rows : buildTripHistory(entries);
-      historySnapshot.current = { entries, rows };
-      setState(current => current.kind === 'ready' && current.rows === rows ? current : { kind: 'ready', rows });
-    } catch (error) {
-      if (request === historyRequest.current) setState({ kind: 'error' });
-      if (propagateError) throw error;
-    }
-  }, [profile.id]);
+  const load = useCallback(
+    async (propagateError = false) => {
+      const request = ++historyRequest.current;
+      try {
+        const entries = await cloudTrips.listTripSummaries(profile.id);
+        if (request !== historyRequest.current) return;
+        const rows =
+          historySnapshot.current?.entries === entries
+            ? historySnapshot.current.rows
+            : buildTripHistory(entries);
+        historySnapshot.current = { entries, rows };
+        setState((current) =>
+          current.kind === 'ready' && current.rows === rows ? current : { kind: 'ready', rows },
+        );
+      } catch (error) {
+        if (request === historyRequest.current) setState({ kind: 'error' });
+        if (propagateError) throw error;
+      }
+    },
+    [profile.id],
+  );
 
-  useFocusEffect(useCallback(() => {
-    void load();
-    return () => { historyRequest.current++; };
-  }, [load]));
+  useFocusEffect(
+    useCallback(() => {
+      void load();
+      return () => {
+        historyRequest.current++;
+      };
+    }, [load]),
+  );
 
   async function refresh() {
     invalidateReadCache();
@@ -120,7 +147,10 @@ function SelectedDriverTrips({ profile }: { profile: DriverProfile }) {
     setSaving(true);
     setSaveFailed(false);
     try {
-      await cloudTrips.saveTrip({ ...statisticsExampleTrip, id: randomUUID(), driverProfileId: profile.id }, profile.account_id);
+      await cloudTrips.saveTrip(
+        { ...statisticsExampleTrip, id: randomUUID(), driverProfileId: profile.id },
+        profile.account_id,
+      );
       await load();
     } catch {
       setSaveFailed(true);
@@ -128,34 +158,45 @@ function SelectedDriverTrips({ profile }: { profile: DriverProfile }) {
     setSaving(false);
   }
 
-  const openTrip = useCallback((tripId: string) => {
-    router.push({ pathname: '/trips/[tripId]', params: { tripId, driverProfileId } });
-  }, [driverProfileId]);
+  const openTrip = useCallback(
+    (tripId: string) => {
+      router.push({ pathname: '/trips/[tripId]', params: { tripId, driverProfileId } });
+    },
+    [driverProfileId],
+  );
 
-  const rows = useMemo(() => state.kind === 'ready' ? state.rows : [], [state]);
+  const rows = useMemo(() => (state.kind === 'ready' ? state.rows : []), [state]);
   const monthGroups = useMemo(() => groupByMonth(rows), [rows]);
   const visibleGroups = useMemo(() => {
     if (filter === 'all') return monthGroups;
-    return monthGroups.map(group => ({
-      ...group,
-      rows: filterTripHistory(group.rows, filter),
-    })).filter(group => group.rows.length > 0);
+    return monthGroups
+      .map((group) => ({
+        ...group,
+        rows: filterTripHistory(group.rows, filter),
+      }))
+      .filter((group) => group.rows.length > 0);
   }, [filter, monthGroups]);
-  const sections = useMemo(() => visibleGroups.map(group => ({
-    key: group.heading,
-    heading: group.heading,
-    data: group.rows,
-  })), [visibleGroups]);
+  const sections = useMemo(
+    () =>
+      visibleGroups.map((group) => ({
+        key: group.heading,
+        heading: group.heading,
+        data: group.rows,
+      })),
+    [visibleGroups],
+  );
 
   return (
     <ScreenSafeArea style={styles.screen}>
       <SectionList
         contentContainerStyle={styles.content}
         sections={sections}
-        keyExtractor={row => row.id}
+        keyExtractor={(row) => row.id}
         renderItem={({ item }) => <TripRow row={item} onOpen={openTrip} />}
         renderSectionHeader={({ section }) => (
-          <Text accessibilityRole="header" style={styles.groupHeading}>{section.heading.toUpperCase()}</Text>
+          <Text accessibilityRole="header" style={styles.groupHeading}>
+            {section.heading.toUpperCase()}
+          </Text>
         )}
         ItemSeparatorComponent={TripSeparator}
         stickySectionHeadersEnabled={false}
@@ -164,23 +205,45 @@ function SelectedDriverTrips({ profile }: { profile: DriverProfile }) {
         ListHeaderComponent={
           <View style={styles.listHeader}>
             <View style={styles.header}>
-              <Text accessibilityRole="header" style={styles.title}>Your trips</Text>
-              <FadePressable href="/trips/shared" accessibilityRole="link" style={styles.sharedLink}
-                onPress={() => router.push('/trips/shared')}>
+              <Text accessibilityRole="header" style={styles.title}>
+                Your trips
+              </Text>
+              <FadePressable
+                href="/trips/shared"
+                accessibilityRole="link"
+                style={styles.sharedLink}
+                onPress={() => router.push('/trips/shared')}
+              >
                 <Text style={styles.sharedLinkText}>Shared with me</Text>
               </FadePressable>
             </View>
 
             <View style={styles.filters}>
-              <View accessibilityRole="tablist" style={styles.filterTrack}
-                onLayout={({ nativeEvent }) => setFilterTrackWidth(nativeEvent.layout.width)}>
+              <View
+                accessibilityRole="tablist"
+                style={styles.filterTrack}
+                onLayout={({ nativeEvent }) => setFilterTrackWidth(nativeEvent.layout.width)}
+              >
                 {!reducedMotion && filterTrackWidth > 0 && (
-                  <Animated.View pointerEvents="none" style={[styles.filterThumb, {
-                    width: filterTrackWidth / FILTERS.length,
-                    transform: [{ translateX: Animated.multiply(filterPosition, filterTrackWidth / FILTERS.length) }],
-                  }]} />
+                  <Animated.View
+                    pointerEvents="none"
+                    style={[
+                      styles.filterThumb,
+                      {
+                        width: filterTrackWidth / FILTERS.length,
+                        transform: [
+                          {
+                            translateX: Animated.multiply(
+                              filterPosition,
+                              filterTrackWidth / FILTERS.length,
+                            ),
+                          },
+                        ],
+                      },
+                    ]}
+                  />
                 )}
-                {FILTERS.map(item => {
+                {FILTERS.map((item) => {
                   const selected = item.value === filter;
                   return (
                     <Pressable
@@ -188,15 +251,25 @@ function SelectedDriverTrips({ profile }: { profile: DriverProfile }) {
                       accessibilityRole="tab"
                       accessibilityState={{ selected }}
                       onPress={() => setFilter(item.value)}
-                      style={[styles.filter, selected && (reducedMotion || !filterTrackWidth) && styles.filterSelected]}>
-                      <Text style={[styles.filterText, selected && styles.filterTextSelected]}>{item.label}</Text>
+                      style={[
+                        styles.filter,
+                        selected && (reducedMotion || !filterTrackWidth) && styles.filterSelected,
+                      ]}
+                    >
+                      <Text style={[styles.filterText, selected && styles.filterTextSelected]}>
+                        {item.label}
+                      </Text>
                     </Pressable>
                   );
                 })}
               </View>
             </View>
 
-            <PendingTripSaves onSynced={() => { void load(); }} />
+            <PendingTripSaves
+              onSynced={() => {
+                void load();
+              }}
+            />
 
             {state.kind === 'loading' ? <LoadingMessage label="Loading your trips" /> : null}
 
@@ -204,7 +277,7 @@ function SelectedDriverTrips({ profile }: { profile: DriverProfile }) {
               <StateMessage
                 isError
                 title="Trips could not be loaded"
-                message="Your saved trips could not be loaded. Check your connection and retry."
+                message="Check your connection and retry."
                 actionLabel="Retry"
                 onAction={retry}
               />
@@ -213,7 +286,7 @@ function SelectedDriverTrips({ profile }: { profile: DriverProfile }) {
             {state.kind === 'ready' && rows.length === 0 ? (
               <StateMessage
                 title="No trips yet"
-                message="Trips you record or import will appear here. You can save an example trip to see how the list looks."
+                message="Recorded and imported trips appear here."
                 actionLabel={saving ? 'Saving…' : 'Save example trip'}
                 actionDisabled={saving}
                 onAction={saveExample}
@@ -236,10 +309,13 @@ function SelectedDriverTrips({ profile }: { profile: DriverProfile }) {
         }
         ListFooterComponent={
           <View style={styles.listFooter}>
-            <DevelopmentCsvImport onImported={async trip => {
-              if (trip.driverProfileId !== profile.id) throw Error('The selected driver changed.');
-              await load(true);
-            }} />
+            <DevelopmentCsvImport
+              onImported={async (trip) => {
+                if (trip.driverProfileId !== profile.id)
+                  throw Error('The selected driver changed.');
+                await load(true);
+              }}
+            />
           </View>
         }
       />
@@ -280,33 +356,53 @@ function TripIcon({ title }: { title: string }) {
   return (
     <View style={[styles.rowIcon, { backgroundColor: icon.background }]}>
       <Svg aria-hidden width={22} height={22} viewBox="0 0 24 24" fill="none">
-        <Path d={icon.path} stroke={icon.ink} strokeWidth={1.65} strokeLinecap="round" strokeLinejoin="round" />
+        <Path
+          d={icon.path}
+          stroke={icon.ink}
+          strokeWidth={1.65}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
       </Svg>
     </View>
   );
 }
 
-const TripRow = memo(function TripRow({ row, onOpen }: { row: TripHistoryRow; onOpen: (tripId: string) => void }) {
-
+const TripRow = memo(function TripRow({
+  row,
+  onOpen,
+}: {
+  row: TripHistoryRow;
+  onOpen: (tripId: string) => void;
+}) {
   return (
     <Pressable
       accessibilityRole="button"
       onPress={() => onOpen(row.id)}
-      style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
+      style={({ pressed }) => [styles.row, pressed && styles.pressed]}
+    >
       <TripIcon title={row.title} />
       <View style={styles.rowMain}>
         <Text style={styles.rowTitle}>{row.title}</Text>
-        <Text style={styles.rowMeta}>{row.startedAt ? formatShortDate(row.startedAt) + ' at ' + formatTime(row.startedAt) : 'Date unavailable'}</Text>
+        <Text style={styles.rowMeta}>
+          {row.startedAt
+            ? formatShortDate(row.startedAt) + ' at ' + formatTime(row.startedAt)
+            : 'Date unavailable'}
+        </Text>
         <View style={styles.chips}>
           <Text style={styles.rowMeta}>{formatDuration(row.durationSeconds)}</Text>
           <Text style={styles.chip}>{row.source === 'gps' ? 'Recorded' : 'Imported'}</Text>
         </View>
       </View>
       <View style={styles.score}>
-        <Text style={[styles.scoreValue, row.score === null && styles.scoreMissing]}>{row.score ?? '--'}</Text>
+        <Text style={[styles.scoreValue, row.score === null && styles.scoreMissing]}>
+          {row.score ?? '--'}
+        </Text>
         <Text style={styles.scoreLabel}>Score</Text>
       </View>
-      <Text aria-hidden style={styles.arrow}>›</Text>
+      <Text aria-hidden style={styles.arrow}>
+        ›
+      </Text>
     </Pressable>
   );
 });
@@ -316,20 +412,52 @@ const styles = StyleSheet.create({
   content: { padding: 20, paddingBottom: 48, width: '100%', maxWidth: 680, alignSelf: 'center' },
   listHeader: { gap: 16 },
   listFooter: { marginTop: 16 },
-  header: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
-  sharedLink: { backgroundColor: Palette.tealSoft, borderRadius: Radius.pill, overflow: 'hidden',
-    minHeight: MinTouchTarget, paddingHorizontal: 14, justifyContent: 'center' },
+  header: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    gap: 8,
+  },
+  sharedLink: {
+    backgroundColor: Palette.tealSoft,
+    borderRadius: Radius.pill,
+    overflow: 'hidden',
+    minHeight: MinTouchTarget,
+    paddingHorizontal: 14,
+    justifyContent: 'center',
+  },
   sharedLinkText: { color: Palette.teal, fontSize: 14, fontWeight: '700' },
   title: { fontSize: 32, fontWeight: '700', color: Palette.text },
   filters: { backgroundColor: Palette.surface, borderRadius: Radius.control, padding: 4 },
   filterTrack: { flexDirection: 'row' },
-  filterThumb: { position: 'absolute', top: 0, bottom: 0, left: 0, borderRadius: Radius.control - 4, backgroundColor: Palette.background },
-  filter: { flex: 1, minHeight: MinTouchTarget - 8, alignItems: 'center', justifyContent: 'center', borderRadius: Radius.control - 4 },
+  filterThumb: {
+    position: 'absolute',
+    top: 0,
+    bottom: 0,
+    left: 0,
+    borderRadius: Radius.control - 4,
+    backgroundColor: Palette.background,
+  },
+  filter: {
+    flex: 1,
+    minHeight: MinTouchTarget - 8,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: Radius.control - 4,
+  },
   filterSelected: { backgroundColor: Palette.background },
   filterText: { fontSize: 15, color: Palette.textSecondary },
   filterTextSelected: { color: Palette.text, fontWeight: '700' },
   tripSeparator: { height: 12 },
-  groupHeading: { marginTop: 16, marginBottom: 12, fontSize: 12, fontWeight: '700', letterSpacing: 1, color: Palette.textSecondary },
+  groupHeading: {
+    marginTop: 16,
+    marginBottom: 12,
+    fontSize: 12,
+    fontWeight: '700',
+    letterSpacing: 1,
+    color: Palette.textSecondary,
+  },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -368,7 +496,12 @@ const styles = StyleSheet.create({
   scoreValue: { fontSize: 26, fontWeight: '700', color: Palette.teal },
   scoreMissing: { color: Palette.textSecondary },
   scoreLabel: { fontSize: 12, color: Palette.textSecondary },
-  exampleSaveNotice: { backgroundColor: Palette.amberSoft, borderRadius: Radius.card, padding: 16, gap: 4 },
+  exampleSaveNotice: {
+    backgroundColor: Palette.amberSoft,
+    borderRadius: Radius.card,
+    padding: 16,
+    gap: 4,
+  },
   exampleSaveTitle: { color: Palette.amber, textAlign: 'center', fontSize: 15, fontWeight: '700' },
   exampleSaveMessage: { color: Palette.amber, textAlign: 'center', fontSize: 14, lineHeight: 20 },
 });

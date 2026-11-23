@@ -20,13 +20,20 @@ export default function RouteMap({ route }: { route: TripRoute }) {
   const close = () => setExpanded(false);
 
   if (route.points.length === 0) {
-    return <RouteMessage title="Route unavailable" centered
-      body="There weren’t enough usable GPS readings." />;
+    return (
+      <RouteMessage
+        title="Route unavailable"
+        centered
+        body="There weren’t enough usable GPS readings."
+      />
+    );
   }
 
   return (
     <>
-      {expanded ? <View style={styles.card} /> : (
+      {expanded ? (
+        <View style={styles.card} />
+      ) : (
         <RouteMapBoundary>
           <RouteMapView route={route} onExpand={() => setExpanded(true)} />
         </RouteMapBoundary>
@@ -38,17 +45,32 @@ export default function RouteMap({ route }: { route: TripRoute }) {
           presentationStyle="fullScreen"
           statusBarTranslucent={android}
           navigationBarTranslucent={android}
-          onRequestClose={close}>
-          <ScreenSafeArea edges={android ? ['top', 'left', 'right'] : undefined} style={styles.fullScreen}>
+          onRequestClose={close}
+        >
+          <ScreenSafeArea
+            edges={android ? ['top', 'left', 'right'] : undefined}
+            style={styles.fullScreen}
+          >
             <View style={styles.fullScreenHeader}>
-              <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={close}
-                style={({ pressed }) => [styles.closeButton, pressed && styles.controlPressed]}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Close"
+                onPress={close}
+                style={({ pressed }) => [styles.closeButton, pressed && styles.controlPressed]}
+              >
                 <Svg aria-hidden width={22} height={22} viewBox="0 0 24 24" fill="none">
-                  <Path d="m14 6-6 6 6 6" stroke={Palette.navy} strokeWidth={2}
-                    strokeLinecap="round" strokeLinejoin="round" />
+                  <Path
+                    d="m14 6-6 6 6 6"
+                    stroke={Palette.navy}
+                    strokeWidth={2}
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
                 </Svg>
               </Pressable>
-              <Text accessibilityRole="header" style={styles.fullScreenTitle}>Recorded route</Text>
+              <Text accessibilityRole="header" style={styles.fullScreenTitle}>
+                Recorded route
+              </Text>
               <View style={styles.headerSpacer} />
             </View>
             <RouteMapBoundary>
@@ -61,7 +83,12 @@ export default function RouteMap({ route }: { route: TripRoute }) {
   );
 }
 
-function RouteMapView({ route, fullScreen = false, bottomInset = 0, onExpand }: {
+function RouteMapView({
+  route,
+  fullScreen = false,
+  bottomInset = 0,
+  onExpand,
+}: {
   route: TripRoute;
   fullScreen?: boolean;
   bottomInset?: number;
@@ -75,7 +102,10 @@ function RouteMapView({ route, fullScreen = false, bottomInset = 0, onExpand }: 
 
   useEffect(() => {
     if (ready && sized) {
-      mapRef.current?.fitToCoordinates(route.points, { edgePadding: EDGE_PADDING, animated: false });
+      mapRef.current?.fitToCoordinates(route.points, {
+        edgePadding: EDGE_PADDING,
+        animated: false,
+      });
     }
   }, [ready, sized, route.points]);
 
@@ -86,44 +116,79 @@ function RouteMapView({ route, fullScreen = false, bottomInset = 0, onExpand }: 
   }, [loaded]);
 
   if (timedOut) {
-    return <RouteMessage title="Map could not be loaded" body="The route was recorded, but the map did not finish loading. Go back and open the trip again." />;
+    return (
+      <RouteMessage
+        title="Map could not be loaded"
+        body="Check your connection and reopen the trip."
+      />
+    );
   }
 
   const start = route.points[0];
   const end = route.points[route.points.length - 1];
 
   return (
-    <View accessibilityLabel="Map of the recorded route" style={[styles.card, fullScreen && styles.fullMap]}>
+    <View
+      accessibilityLabel="Map of the recorded route"
+      style={[styles.card, fullScreen && styles.fullMap]}
+    >
       <MapView
         ref={mapRef}
         style={styles.map}
-        onLayout={event => setSized(event.nativeEvent.layout.width > 0 && event.nativeEvent.layout.height > 0)}
+        onLayout={(event) =>
+          setSized(event.nativeEvent.layout.width > 0 && event.nativeEvent.layout.height > 0)
+        }
         scrollEnabled={fullScreen}
         zoomEnabled={fullScreen}
         rotateEnabled={false}
         pitchEnabled={false}
         toolbarEnabled={false}
-        mapPadding={bottomInset > 0 ? { top: 0, right: 0, bottom: bottomInset, left: 0 } : undefined}
+        mapPadding={
+          bottomInset > 0 ? { top: 0, right: 0, bottom: bottomInset, left: 0 } : undefined
+        }
         onMapReady={() => {
           setReady(true);
           if (Platform.OS !== 'android') setLoaded(true);
         }}
-        onMapLoaded={() => setLoaded(true)}>
+        onMapLoaded={() => setLoaded(true)}
+      >
         {route.segments.map((segment, index) => (
-          <Polyline key={index} coordinates={segment} strokeColor={Palette.teal} strokeWidth={fullScreen ? 5 : 4} lineCap="round" lineJoin="round" />
+          <Polyline
+            key={index}
+            coordinates={segment}
+            strokeColor={Palette.teal}
+            strokeWidth={fullScreen ? 5 : 4}
+            lineCap="round"
+            lineJoin="round"
+          />
         ))}
         <Marker coordinate={start} title="Start" pinColor={Palette.teal} />
         <Marker coordinate={end} title="End" pinColor={Palette.navy} />
       </MapView>
       {!fullScreen && <Text style={styles.label}>Recorded route</Text>}
       {onExpand && (
-        <Pressable accessibilityRole="button" accessibilityLabel="Expand route map" onPress={onExpand}
-          style={({ pressed }) => [styles.expandButton, pressed && styles.controlPressed]}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Expand route map"
+          onPress={onExpand}
+          style={({ pressed }) => [styles.expandButton, pressed && styles.controlPressed]}
+        >
           <Svg aria-hidden width={21} height={21} viewBox="0 0 24 24" fill="none">
-            <Path d={EXPAND_ICON} stroke={Palette.navy} strokeOpacity={0.55}
-              strokeWidth={3.2} strokeLinecap="round" strokeLinejoin="round" />
-            <Path d={EXPAND_ICON} stroke={Palette.navyText}
-              strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
+            <Path
+              d={EXPAND_ICON}
+              stroke={Palette.navy}
+              strokeOpacity={0.55}
+              strokeWidth={3.2}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+            <Path
+              d={EXPAND_ICON}
+              stroke={Palette.navyText}
+              strokeWidth={2}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
           </Svg>
         </Pressable>
       )}
@@ -132,7 +197,15 @@ function RouteMapView({ route, fullScreen = false, bottomInset = 0, onExpand }: 
   );
 }
 
-function RouteMessage({ title, body, centered = false }: { title: string; body: string; centered?: boolean }) {
+function RouteMessage({
+  title,
+  body,
+  centered = false,
+}: {
+  title: string;
+  body: string;
+  centered?: boolean;
+}) {
   return (
     <View accessibilityRole="alert" style={[styles.card, styles.message]}>
       <Text style={[styles.messageTitle, centered && styles.centeredMessage]}>{title}</Text>
@@ -150,7 +223,12 @@ class RouteMapBoundary extends Component<{ children: ReactNode }, { failed: bool
 
   render() {
     if (this.state.failed) {
-      return <RouteMessage title="Map could not be loaded" body="The route was recorded, but the map failed to load. Go back and open the trip again." />;
+      return (
+        <RouteMessage
+          title="Map could not be loaded"
+          body="Check your connection and reopen the trip."
+        />
+      );
     }
     return this.props.children;
   }
@@ -165,16 +243,37 @@ const styles = StyleSheet.create({
   },
   fullScreen: { flex: 1, backgroundColor: Palette.background },
   fullScreenHeader: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-    gap: 8, paddingHorizontal: 8, borderBottomWidth: 1, borderBottomColor: Palette.border,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+    paddingHorizontal: 8,
+    borderBottomWidth: 1,
+    borderBottomColor: Palette.border,
   },
-  fullScreenTitle: { flex: 1, textAlign: 'center', color: Palette.text, fontSize: 17, fontWeight: '700' },
-  closeButton: { width: MinTouchTarget, minHeight: MinTouchTarget, alignItems: 'center', justifyContent: 'center' },
+  fullScreenTitle: {
+    flex: 1,
+    textAlign: 'center',
+    color: Palette.text,
+    fontSize: 17,
+    fontWeight: '700',
+  },
+  closeButton: {
+    width: MinTouchTarget,
+    minHeight: MinTouchTarget,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   headerSpacer: { width: MinTouchTarget },
   fullMap: { flex: 1, height: undefined, borderRadius: 0 },
   expandButton: {
-    position: 'absolute', top: 4, right: 4, width: MinTouchTarget, height: MinTouchTarget,
-    alignItems: 'center', justifyContent: 'center',
+    position: 'absolute',
+    top: 4,
+    right: 4,
+    width: MinTouchTarget,
+    height: MinTouchTarget,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   controlPressed: { opacity: 0.58 },
   map: { flex: 1 },

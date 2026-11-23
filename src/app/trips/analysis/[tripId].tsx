@@ -23,56 +23,83 @@ type ScreenState =
   | { kind: 'ready'; view: TripAnalysisView };
 
 export default function DrivingAnalysisScreen() {
-  const { tripId, driverProfileId } = useLocalSearchParams<{ tripId: string; driverProfileId: string }>();
-  return <AnalysisContent key={`${driverProfileId}:${tripId}`} tripId={tripId} profileId={driverProfileId} />;
+  const { tripId, driverProfileId } = useLocalSearchParams<{
+    tripId: string;
+    driverProfileId: string;
+  }>();
+  return (
+    <AnalysisContent
+      key={`${driverProfileId}:${tripId}`}
+      tripId={tripId}
+      profileId={driverProfileId}
+    />
+  );
 }
 
 function AnalysisContent({ tripId, profileId }: { tripId: string; profileId: string }) {
   const [state, setState] = useState<ScreenState>({ kind: 'loading' });
   const [attempt, setAttempt] = useState(0);
 
-  useFocusEffect(useCallback(() => {
-    let active = true;
-    loadTripAnalysis(cloudTrips.getTrip, cloudTripAnalysis.getAnalysis, profileId, tripId)
-      .then(view => { if (active) setState(view ? { kind: 'ready', view } : { kind: 'no-analysis' }); })
-      .catch(error => {
-        if (active) setState({ kind: error instanceof SavedTripNotFoundError ? 'missing' : 'error' });
-      });
-    return () => { active = false; };
-  // Retry changes the callback so the focused screen starts a new load.
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [profileId, tripId, attempt]));
+  useFocusEffect(
+    useCallback(() => {
+      let active = true;
+      loadTripAnalysis(cloudTrips.getTrip, cloudTripAnalysis.getAnalysis, profileId, tripId)
+        .then((view) => {
+          if (active) setState(view ? { kind: 'ready', view } : { kind: 'no-analysis' });
+        })
+        .catch((error) => {
+          if (active)
+            setState({ kind: error instanceof SavedTripNotFoundError ? 'missing' : 'error' });
+        });
+      return () => {
+        active = false;
+      };
+      // Retry changes the callback so the focused screen starts a new load.
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [profileId, tripId, attempt]),
+  );
 
   const retry = useCallback(() => {
     setState({ kind: 'loading' });
-    setAttempt(value => value + 1);
+    setAttempt((value) => value + 1);
   }, []);
 
   return (
     <ScreenSafeArea edges={['left', 'right', 'bottom']} style={styles.screen}>
-      <ScrollView contentContainerStyle={[styles.content, state.kind === 'ready' && styles.readyContent]}>
+      <ScrollView
+        contentContainerStyle={[styles.content, state.kind === 'ready' && styles.readyContent]}
+      >
         {state.kind === 'loading' ? <LoadingMessage label="Loading analysis" /> : null}
         {state.kind === 'missing' ? (
           <StateMessage
             title="Trip not available"
-            message="This trip does not exist, or you do not have access to it. Go back to choose another trip."
+            message="This trip may have been deleted or belong to another account."
           />
         ) : null}
-        {state.kind === 'no-analysis' ? <>
-          <TripAnalysisStatus profileId={profileId} tripId={tripId} onAnalysisSaved={retry} />
-          <Pressable accessibilityRole="button" style={styles.backButton}
-            onPress={() => {
-              if (router.canGoBack()) router.back();
-              else router.replace({ pathname: '/trips/[tripId]', params: { tripId, driverProfileId: profileId } });
-            }}>
-            <Text style={styles.backLabel}>Back to Trip Details</Text>
-          </Pressable>
-        </> : null}
+        {state.kind === 'no-analysis' ? (
+          <>
+            <TripAnalysisStatus profileId={profileId} tripId={tripId} onAnalysisSaved={retry} />
+            <Pressable
+              accessibilityRole="button"
+              style={styles.backButton}
+              onPress={() => {
+                if (router.canGoBack()) router.back();
+                else
+                  router.replace({
+                    pathname: '/trips/[tripId]',
+                    params: { tripId, driverProfileId: profileId },
+                  });
+              }}
+            >
+              <Text style={styles.backLabel}>Back to Trip Details</Text>
+            </Pressable>
+          </>
+        ) : null}
         {state.kind === 'error' ? (
           <StateMessage
             isError
             title="Analysis could not be loaded"
-            message="The analysis for this trip could not be opened. Try again, or go back to the trip."
+            message="Check your connection and try again."
             actionLabel="Try again"
             onAction={retry}
           />
@@ -84,7 +111,6 @@ function AnalysisContent({ tripId, profileId }: { tripId: string; profileId: str
 }
 
 function Analysis({ analysis }: { analysis: TripAnalysis }) {
-
   return (
     <>
       {analysis.status === 'complete' ? (
@@ -94,9 +120,13 @@ function Analysis({ analysis }: { analysis: TripAnalysis }) {
       ) : (
         <View accessibilityRole="alert" style={[styles.scoreCard, styles.unavailableCard]}>
           <View style={styles.noticeIcon}>
-            <Text style={styles.noticeMark} aria-hidden>!</Text>
+            <Text style={styles.noticeMark} aria-hidden>
+              !
+            </Text>
           </View>
-          <Text accessibilityRole="header" style={styles.noticeTitle}>Score unavailable</Text>
+          <Text accessibilityRole="header" style={styles.noticeTitle}>
+            Score unavailable
+          </Text>
           <Text style={styles.noticeBody}>{insufficientDataMessage(analysis)}</Text>
         </View>
       )}
@@ -109,7 +139,14 @@ const styles = StyleSheet.create({
   backButton: { minHeight: 48, alignItems: 'center', justifyContent: 'center' },
   backLabel: { color: Palette.teal, fontWeight: '700' },
   screen: { flex: 1, backgroundColor: Palette.background },
-  content: { width: '100%', maxWidth: 680, alignSelf: 'center', padding: 20, paddingBottom: 24, gap: 14 },
+  content: {
+    width: '100%',
+    maxWidth: 680,
+    alignSelf: 'center',
+    padding: 20,
+    paddingBottom: 24,
+    gap: 14,
+  },
   readyContent: { flexGrow: 1 },
   scoreCard: {
     minHeight: 216,
@@ -121,10 +158,21 @@ const styles = StyleSheet.create({
   },
   unavailableCard: { backgroundColor: Palette.amberSoft, gap: 10 },
   noticeIcon: {
-    width: 44, height: 44, borderRadius: Radius.pill, alignItems: 'center',
-    justifyContent: 'center', borderWidth: 1, borderColor: Palette.amber,
+    width: 44,
+    height: 44,
+    borderRadius: Radius.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: Palette.amber,
   },
   noticeMark: { fontSize: 22, fontWeight: '700', color: Palette.amber },
   noticeTitle: { fontSize: 20, fontWeight: '700', color: Palette.amber, textAlign: 'center' },
-  noticeBody: { fontSize: 14, lineHeight: 20, color: Palette.amber, textAlign: 'center', maxWidth: 290 },
+  noticeBody: {
+    fontSize: 14,
+    lineHeight: 20,
+    color: Palette.amber,
+    textAlign: 'center',
+    maxWidth: 290,
+  },
 });

@@ -2,10 +2,16 @@ import { createCsvTestTrip, CSV_TEST_TRIP } from '../fixtures/csv-test-trip.ts';
 import { DeletedTripError } from './pending-trip-store.ts';
 import type { Trip } from '../types/trip';
 
-export interface CsvImportProfile { id: string; accountId: string }
+export interface CsvImportProfile {
+  id: string;
+  accountId: string;
+}
 type Dependencies = {
   profile(): Promise<CsvImportProfile>;
-  storage: { getItem(key: string): Promise<string | null>; setItem(key: string, value: string): Promise<unknown> };
+  storage: {
+    getItem(key: string): Promise<string | null>;
+    setItem(key: string, value: string): Promise<unknown>;
+  };
   uuid(): string;
   saveTrip(trip: Trip, expectedOwnerId: string): Promise<void>;
 };
@@ -15,7 +21,11 @@ const identityWrites = new Map<string, Promise<unknown>>();
 function serialize<T>(key: string, work: () => Promise<T>): Promise<T> {
   const next = (identityWrites.get(key) ?? Promise.resolve()).catch(() => undefined).then(work);
   identityWrites.set(key, next);
-  void next.finally(() => { if (identityWrites.get(key) === next) identityWrites.delete(key); }).catch(() => undefined);
+  void next
+    .finally(() => {
+      if (identityWrites.get(key) === next) identityWrites.delete(key);
+    })
+    .catch(() => undefined);
   return next;
 }
 
@@ -23,12 +33,16 @@ export function createCsvTestTripLoader(deps: Dependencies) {
   let inFlight: Promise<Trip> | null = null;
   async function load(): Promise<Trip> {
     const profile = await deps.profile();
-    if (!profile.id.trim() || !profile.accountId.trim()) throw Error('Select an owned driver profile before importing.');
+    if (!profile.id.trim() || !profile.accountId.trim())
+      throw Error('Select an owned driver profile before importing.');
     const key = `roadmetrics:csv-fixture:v1:${encodeURIComponent(profile.accountId)}:${encodeURIComponent(profile.id)}:${CSV_TEST_TRIP.version}`;
     let id = await serialize(key, async () => {
       const existing = await deps.storage.getItem(key);
       if (existing !== null) {
-        if (!UUID.test(existing)) throw Error('The saved CSV test-trip identity is invalid. It was retained to avoid creating a duplicate.');
+        if (!UUID.test(existing))
+          throw Error(
+            'The saved CSV test-trip identity is invalid. It was retained to avoid creating a duplicate.',
+          );
         return existing;
       }
       const next = deps.uuid();
@@ -56,7 +70,8 @@ export function createCsvTestTripLoader(deps: Dependencies) {
             return existing;
           }
           const next = deps.uuid();
-          if (!UUID.test(next) || next === deletedId) throw Error('A new CSV test-trip identity could not be created.');
+          if (!UUID.test(next) || next === deletedId)
+            throw Error('A new CSV test-trip identity could not be created.');
           await deps.storage.setItem(key, next);
           return next;
         });
@@ -69,7 +84,11 @@ export function createCsvTestTripLoader(deps: Dependencies) {
       if (inFlight) return inFlight;
       const current = load();
       inFlight = current;
-      void current.finally(() => { if (inFlight === current) inFlight = null; }).catch(() => undefined);
+      void current
+        .finally(() => {
+          if (inFlight === current) inFlight = null;
+        })
+        .catch(() => undefined);
       return current;
     },
   };

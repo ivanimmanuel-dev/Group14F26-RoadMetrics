@@ -36,4 +36,3 @@ export interface TripStatistics {
   durationSeconds: number | null;
   maximumSpeedKmh: number | null;
 }
-

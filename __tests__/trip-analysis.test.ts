@@ -1,10 +1,8 @@
 import {
   EVENT_LABELS,
   eventCountLabel,
-  formatCoverage,
   formatDeduction,
   insufficientDataMessage,
-  totalDeducted,
 } from '@/lib/analysis-format';
 import { analyzeTrip, PROTOTYPE_ANALYSIS_POLICY } from '@/lib/driving-analysis';
 import { SavedTripNotFoundError } from '@/lib/local-trip-store';
@@ -48,12 +46,15 @@ describe('loadTripAnalysis', () => {
       status: 'complete' as const,
       score: 91,
       policy: { ...PROTOTYPE_ANALYSIS_POLICY, version: 'previous-rules' },
-      deductions: [{ kind: 'braking' as const, eventCount: 1, pointsPerEvent: 9, deductedPoints: 9 }],
+      deductions: [
+        { kind: 'braking' as const, eventCount: 1, pointsPerEvent: 9, deductedPoints: 9 },
+      ],
     };
     const getAnalysis = jest.fn(async () => stored);
 
-    await expect(loadTripAnalysis(async () => input, getAnalysis, 'profile-1', 'trip-1'))
-      .resolves.toEqual({ trip: input, analysis: stored });
+    await expect(
+      loadTripAnalysis(async () => input, getAnalysis, 'profile-1', 'trip-1'),
+    ).resolves.toEqual({ trip: input, analysis: stored });
     expect(getAnalysis).toHaveBeenCalledWith('profile-1', 'trip-1');
   });
 
@@ -65,27 +66,45 @@ describe('loadTripAnalysis', () => {
       expect(insufficientDataMessage(stored)).toContain('60 seconds');
     }
 
-    await expect(loadTripAnalysis(async () => input, async () => stored, 'profile-1', 'trip-1'))
-      .resolves.toEqual({ trip: input, analysis: stored });
-    await expect(loadTripAnalysis(async () => input, async () => null, 'profile-1', 'trip-1'))
-      .resolves.toBeNull();
+    await expect(
+      loadTripAnalysis(
+        async () => input,
+        async () => stored,
+        'profile-1',
+        'trip-1',
+      ),
+    ).resolves.toEqual({ trip: input, analysis: stored });
+    await expect(
+      loadTripAnalysis(
+        async () => input,
+        async () => null,
+        'profile-1',
+        'trip-1',
+      ),
+    ).resolves.toBeNull();
   });
 
   it('passes a missing trip through without fetching an analysis', async () => {
-    const missing = async () => { throw new SavedTripNotFoundError(); };
+    const missing = async () => {
+      throw new SavedTripNotFoundError();
+    };
     const getAnalysis = jest.fn(async () => null);
 
-    await expect(loadTripAnalysis(missing, getAnalysis, 'profile-1', 'trip-1'))
-      .rejects.toBeInstanceOf(SavedTripNotFoundError);
+    await expect(
+      loadTripAnalysis(missing, getAnalysis, 'profile-1', 'trip-1'),
+    ).rejects.toBeInstanceOf(SavedTripNotFoundError);
     expect(getAnalysis).not.toHaveBeenCalled();
   });
 
   it('passes a storage error through so the screen can offer a retry', async () => {
     const error = new Error('Cannot reach storage');
-    const unavailable = async () => { throw error; };
+    const unavailable = async () => {
+      throw error;
+    };
 
-    await expect(loadTripAnalysis(async () => trip(steady(70)), unavailable, 'profile-1', 'trip-1'))
-      .rejects.toBe(error);
+    await expect(
+      loadTripAnalysis(async () => trip(steady(70)), unavailable, 'profile-1', 'trip-1'),
+    ).rejects.toBe(error);
   });
 });
 
@@ -97,14 +116,8 @@ describe('analysis formatting', () => {
     expect(eventCountLabel(3)).toBe('3 events');
   });
 
-  it('formats coverage and deductions', () => {
-    expect(formatCoverage(0.956)).toBe('95% coverage');
-    expect(formatCoverage(0.696)).toBe('69% coverage');
-    expect(formatCoverage(0.7)).toBe('70% coverage');
-    expect(formatCoverage(1)).toBe('100% coverage');
-    expect(formatCoverage(null)).toBe('Coverage unavailable');
+  it('formats deductions', () => {
     expect(formatDeduction(0)).toBe('0');
     expect(formatDeduction(7)).toBe('-7');
-    expect(totalDeducted([{ kind: 'braking', eventCount: 1, pointsPerEvent: 7, deductedPoints: 7 }])).toBe(7);
   });
 });

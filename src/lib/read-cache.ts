@@ -17,13 +17,17 @@ export function cachedRead<T>(key: string, read: () => Promise<T>, lifetime = 30
 
   const generation = revision;
   const entry: Entry = { expires: Infinity, value: Promise.resolve() };
-  entry.value = Promise.resolve().then(read).then(value => {
-    if (revision === generation && entries.get(key) === entry) entry.expires = value == null ? 0 : Date.now() + lifetime;
-    return value;
-  }).catch(error => {
-    if (entries.get(key) === entry) entries.delete(key);
-    throw error;
-  });
+  entry.value = Promise.resolve()
+    .then(read)
+    .then((value) => {
+      if (revision === generation && entries.get(key) === entry)
+        entry.expires = value == null ? 0 : Date.now() + lifetime;
+      return value;
+    })
+    .catch((error) => {
+      if (entries.get(key) === entry) entries.delete(key);
+      throw error;
+    });
   entries.delete(key);
   entries.set(key, entry);
   if (entries.size > 40) entries.delete(entries.keys().next().value!);

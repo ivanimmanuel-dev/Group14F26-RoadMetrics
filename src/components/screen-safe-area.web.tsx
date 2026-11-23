@@ -13,7 +13,8 @@ export function ScreenSafeArea(props: ComponentProps<typeof View>) {
         paddingRight: 'env(safe-area-inset-right, 0px)',
         paddingBottom: 'env(safe-area-inset-bottom, 0px)',
         paddingLeft: 'env(safe-area-inset-left, 0px)',
-      }}>
+      }}
+    >
       <View {...props} />
     </div>
   );

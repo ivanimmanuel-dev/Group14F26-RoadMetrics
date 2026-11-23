@@ -9,9 +9,11 @@ async function currentOwner() {
   return data.session?.user.id ?? '';
 }
 export const analysisAttemptReports = createAnalysisAttemptReports({
-  storage: AsyncStorage, currentOwner, uuid: randomUUID,
+  storage: AsyncStorage,
+  currentOwner,
+  uuid: randomUUID,
   async report(owner, attempt) {
-    if (await currentOwner() !== owner) throw Error('The account changed.');
+    if ((await currentOwner()) !== owner) throw Error('The account changed.');
     const { data, error } = await supabase.rpc('report_analysis_attempt', { payload: attempt });
     if (error) throw new Error(error.message);
     return data === true;

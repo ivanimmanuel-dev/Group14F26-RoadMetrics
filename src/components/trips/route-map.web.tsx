@@ -8,7 +8,11 @@ export default function RouteMap({ route }: { route: TripRoute }) {
   return (
     <View style={[styles.card, !available && styles.unavailable]}>
       <Text style={styles.title}>{available ? 'Route recorded' : 'Route unavailable'}</Text>
-      <Text style={styles.body}>{available ? 'The route map is shown in the phone app.' : 'There weren’t enough usable GPS readings.'}</Text>
+      <Text style={styles.body}>
+        {available
+          ? 'The route map is shown in the phone app.'
+          : 'There weren’t enough usable GPS readings.'}
+      </Text>
     </View>
   );
 }

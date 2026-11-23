@@ -15,13 +15,26 @@ export function DrivingEventIcon({ kind, active }: { kind: DrivingEventKind; act
   return (
     <View style={styles.icon}>
       <Svg width={18} height={18} viewBox="0 0 24 24" aria-hidden>
-        <Path d={icons[kind]} stroke={color} strokeWidth={1.8} strokeLinecap="round"
-          strokeLinejoin="round" fill={kind === 'braking' ? color : 'none'} />
+        <Path
+          d={icons[kind]}
+          stroke={color}
+          strokeWidth={1.8}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          fill={kind === 'braking' ? color : 'none'}
+        />
       </Svg>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  icon: { width: 34, height: 34, borderRadius: 10, backgroundColor: Palette.surface, alignItems: 'center', justifyContent: 'center' },
+  icon: {
+    width: 34,
+    height: 34,
+    borderRadius: 10,
+    backgroundColor: Palette.surface,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
 });
