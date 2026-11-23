@@ -1,16 +1,41 @@
 # RoadMetrics
+<p align="center">
+  <img src="https://github.com/user-attachments/assets/7b7a9a87-73e2-475a-9b49-7fb5afefdc41" alt="RoadMetrics" width="128" />
+</p>
 
-RoadMetrics is a mobile driving tracker. Record a trip, revisit its route and driving events, and compare your results over time.
+<p align="center">
+  <strong>Your journey, measured.</strong>
+</p>
 
-## What you can do
+Record your drives, look back at your routes, and understand your driving habits. RoadMetrics brings your trips, driving scores, and progress together in one place.
 
-- **Record and review trips.** Select a driver profile, then use **Start Trip** and **End Trip** on Home. Open a saved trip in **Trips** to see its route, duration, and top speed. **View driving analysis** shows your score and the readings behind each driving event.
-- **Track your progress.** Open the **Progress** tab to compare your results with the previous period.
-- **Share driving results.** Under **Profile → Manage sharing**, give an existing account access to **Summaries only** or **Summaries and routes** for the selected driver. You can change or revoke access anytime. Viewers find shared results under **Trips → Shared with me**.
-- **Pick up after an interruption.** Reopen the app to resume or end an interrupted recording. If a save fails, RoadMetrics keeps a draft you can retry when you reconnect.
-- **Manage saved trips.** Open a trip you own and tap **Delete trip** to remove it. Staff accounts can also view aggregate trip and analysis counts under **Profile → Staff activity**.
+### Your trips, with more detail
 
-## Run RoadMetrics
+Save a trip and revisit its route, duration, and top speed. See where rapid acceleration, hard braking, or speed-threshold events occurred, with the readings behind each event.
+
+A driving score helps you review each trip, while **Progress** lets you compare your results over time.
+
+### Made for more than one driver
+
+Create separate driver profiles to keep each driver’s trips and results together. Choose a profile before recording, then find its saved journeys in **Trips**.
+
+You decide what to share. Give another account access to trip summaries or include routes, and change or revoke that access whenever you need to. Results shared with you appear under **Trips → Shared with me**.
+
+### Keep what you recorded
+
+If recording is interrupted, reopen RoadMetrics to resume or end the trip. When a save fails, the app keeps a draft on your device so you can retry after reconnecting.
+
+You can delete saved trips from their details screen.
+
+## Try RoadMetrics
+
+Select a driver profile on **Home**, tap **Start Trip**, and keep the app open while recording. Tap **End Trip** when you finish, then open the saved trip in **Trips** to review it.
+
+To explore without recording a drive, use **Trips → Load CSV test trip** in the local development version. The sample is labelled **Imported test data**.
+
+See the [user guide](docs/user-guide.md) for more, or read [how scoring works](docs/scoring.md).
+
+## Run locally
 
 ```bash
 git clone https://github.com/ivanimmanuel-dev/Group14F26-RoadMetrics.git
@@ -18,26 +43,28 @@ cd Group14F26-RoadMetrics
 npm ci
 ```
 
-Copy `.env.example` to `.env.local` and add your Supabase project URL and publishable key.
+Copy `.env.example` to `.env.local` and enter your Supabase project URL and publishable key:
 
 ```dotenv
 EXPO_PUBLIC_SUPABASE_URL=https://your-project.supabase.co
 EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY=your-publishable-key
 ```
 
-For a new Supabase project, apply the SQL files in `supabase/migrations` in filename order. Run `npm start`, open the project in Expo Go on the same Wi-Fi network, and sign in with a confirmed account. See [setup and deployment](docs/setup.md) for staff access and installable Android builds.
+For a new database, apply the SQL files in `supabase/migrations` in filename order.
 
-To explore the app without driving, open **Trips → Load CSV test trip** while running locally with Expo. The sample appears as **Imported test data**.
+```bash
+npm start
+```
 
-Read the [user guide](docs/user-guide.md) for recording, recovery, profiles and sharing, or see [how scoring works](docs/scoring.md).
+Open the project in Expo Go on the same Wi-Fi network and sign in with a confirmed account.
 
-## Built with
+See [setup and deployment](docs/setup.md) for full instructions, Android builds, and staff access. Staff accounts can view aggregate trip and analysis counts under **Profile → Staff activity**.
 
-RoadMetrics uses React Native, Expo SDK 58, Expo Router, and TypeScript. Supabase handles sign-in and cloud storage, and AsyncStorage keeps recording checkpoints and pending saves on the device.
+## Technology
 
-### Checks
+Built with React Native, Expo SDK 58, Expo Router, and TypeScript. Supabase provides authentication and cloud storage. AsyncStorage keeps recording checkpoints and pending saves on the device.
 
-Tests are grouped under `tests/core` for business logic and `tests/app` for screens and app adapters.
+## Checks
 
 ```bash
 npm run test:core
@@ -46,11 +73,13 @@ npm run lint
 npx tsc --noEmit
 ```
 
+Tests live in `tests/core` for business logic and `tests/app` for screens and storage adapters.
+
 ## Team
 
-| Member                | Work                                                                                           |
-| --------------------- | ---------------------------------------------------------------------------------------------- |
-| Ivan Immanuel Shaji   | Statistics, event detection, scoring, sharing, offline recovery verification, and integration. |
-| Rabeh Rabih           | Authentication, profiles, database storage, and permissions.                                   |
-| Leslie Dountio Lontsi | Recording, CSV test data, driving progress, trip deletion, staff activity, and validation.     |
-| Navkirat Kaur         | Mobile screens, navigation, route maps, and analysis views.                                    |
+| Member | Contributions |
+| --- | --- |
+| Ivan Immanuel Shaji | Statistics, event detection, scoring, sharing, offline recovery verification, and integration. |
+| Rabeh Rabih | Authentication, profiles, database storage, and permissions. |
+| Leslie Dountio Lontsi | Recording, CSV test data, driving progress, trip deletion, staff activity, and validation. |
+| Navkirat Kaur | Mobile screens, navigation, route maps, and analysis views. |
