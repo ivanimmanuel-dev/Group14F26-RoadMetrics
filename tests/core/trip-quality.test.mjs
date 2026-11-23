@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { validateTripQuality } from '../src/lib/trip-quality.ts';
+import { validateTripQuality } from '../../src/lib/trip-quality.ts';
 const base = Date.parse('2026-11-08T12:00:00Z');
 function trip(times) {
   return {

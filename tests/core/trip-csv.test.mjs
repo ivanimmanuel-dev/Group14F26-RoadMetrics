@@ -4,10 +4,10 @@ import { Buffer } from 'node:buffer';
 import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
-import { normalizeSuppliedTripCsv, TripCsvError } from '../src/lib/trip-csv.ts';
-import { createCsvTestTrip, CSV_TEST_TRIP } from '../src/fixtures/csv-test-trip.ts';
-import { bundledTripCsv } from '../src/fixtures/csv-test-trip-data.ts';
-import { calculateTripStatistics } from '../src/lib/trip-statistics.ts';
+import { normalizeSuppliedTripCsv, TripCsvError } from '../../src/lib/trip-csv.ts';
+import { createCsvTestTrip, CSV_TEST_TRIP } from '../../src/fixtures/csv-test-trip.ts';
+import { bundledTripCsv } from '../../src/fixtures/csv-test-trip-data.ts';
+import { calculateTripStatistics } from '../../src/lib/trip-statistics.ts';
 
 const identity = {
   id: '00000000-0000-4000-8000-000000000076',
@@ -19,7 +19,7 @@ const first = '"9/12/2026, 12:00:00 PM",0,0,0,gps';
 
 test('the generated synthetic CSV bytes are bundled unchanged', () => {
   const bytes = readFileSync(
-    new URL('../src/fixtures/csv/Synthetic Test Trip.csv', import.meta.url),
+    new URL('../../src/fixtures/csv/Synthetic Test Trip.csv', import.meta.url),
   );
   assert.equal(createHash('sha256').update(bytes).digest('hex'), CSV_TEST_TRIP.sha256);
   assert.deepEqual(Buffer.from(bundledTripCsv), bytes);
@@ -49,7 +49,7 @@ test('the conversion is independent of the host timezone', () => {
       process.execPath,
       ['--experimental-strip-types', '--input-type=module', '-e', script],
       {
-        cwd: new URL('..', import.meta.url),
+        cwd: new URL('../..', import.meta.url),
         env: { ...process.env, TZ, NODE_NO_WARNINGS: '1' },
         encoding: 'utf8',
       },

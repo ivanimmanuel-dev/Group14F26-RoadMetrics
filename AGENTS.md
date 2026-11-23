@@ -14,7 +14,7 @@ React Native app using Expo SDK 58, TypeScript and Expo Router.
 ## Checks
 
 ```bash
-node --experimental-strip-types --test "tests/*.test.mjs"
+npm run test:core
 npm test -- --runInBand
 npm run lint
 npx tsc --noEmit

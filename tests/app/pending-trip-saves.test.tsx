@@ -1,5 +1,5 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react-native';
-import PendingTripSaves from '../src/components/pending-trip-saves';
+import PendingTripSaves from '../../src/components/pending-trip-saves';
 import { listPendingTrips, retryPendingTrips } from '@/storage/cloud-trips';
 import type { Trip } from '@/types/trip';
 

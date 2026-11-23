@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { analyzeTrip, detectDrivingEvents } from '../src/lib/driving-analysis.ts';
-import { validateTripQuality } from '../src/lib/trip-quality.ts';
+import { analyzeTrip, detectDrivingEvents } from '../../src/lib/driving-analysis.ts';
+import { validateTripQuality } from '../../src/lib/trip-quality.ts';
 
 const base = Date.parse('2026-11-11T12:00:00Z');
 const at = (seconds) => new Date(base + seconds * 1000).toISOString();

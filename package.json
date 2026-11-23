@@ -50,17 +50,18 @@
     "ios": "expo start --ios",
     "web": "expo start --web",
     "lint": "expo lint",
-    "test:recording": "node --experimental-strip-types --test tests/trip-recorder.test.mjs tests/trip-quality.test.mjs tests/pending-trip-store.test.mjs",
-    "test:analysis": "node --experimental-strip-types --test tests/driving-analysis.test.mjs tests/saved-trip-analysis.test.mjs",
-    "test:statistics": "node --experimental-strip-types --test tests/trip-statistics.test.mjs tests/local-trip-store.test.mjs",
+    "test:recording": "node --experimental-strip-types --test tests/core/trip-recorder.test.mjs tests/core/trip-quality.test.mjs tests/core/pending-trip-store.test.mjs",
+    "test:analysis": "node --experimental-strip-types --test tests/core/driving-analysis.test.mjs tests/core/saved-trip-analysis.test.mjs",
+    "test:statistics": "node --experimental-strip-types --test tests/core/trip-statistics.test.mjs tests/core/local-trip-store.test.mjs",
     "test": "jest",
-    "test:progress": "node --experimental-strip-types --test tests/driving-progress.test.mjs tests/progress-acceptance.test.mjs"
+    "test:progress": "node --experimental-strip-types --test tests/core/driving-progress.test.mjs tests/core/driving-progress-integration.test.mjs",
+    "test:core": "node --experimental-strip-types --test \"tests/core/*.test.mjs\""
   },
   "private": true,
   "jest": {
     "preset": "jest-expo",
     "testMatch": [
-      "<rootDir>/__tests__/**/*.test.[jt]s?(x)"
+      "<rootDir>/tests/app/**/*.test.[jt]s?(x)"
     ],
     "moduleNameMapper": {
       "^@/assets/(.*)$": "<rootDir>/assets/$1",

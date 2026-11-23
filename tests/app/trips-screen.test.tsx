@@ -1,5 +1,5 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
-import TripsScreen from '../src/app/trips/index';
+import TripsScreen from '../../src/app/trips/index';
 import { DefaultTheme, ThemeProvider } from 'expo-router/react-navigation';
 import { DriverProfileProvider } from '@/components/driver-profile-context';
 import { cloudTrips } from '@/storage/cloud-trips';

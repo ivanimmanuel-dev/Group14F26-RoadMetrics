@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createPendingTripStore } from '../src/lib/pending-trip-store.ts';
+import { createPendingTripStore } from '../../src/lib/pending-trip-store.ts';
 
 function storage() {
   const values = new Map();

@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
-import DrivingAnalysisScreen from '../src/app/trips/analysis/[tripId]';
+import DrivingAnalysisScreen from '../../src/app/trips/analysis/[tripId]';
 import { createCsvTestTrip } from '@/fixtures/csv-test-trip';
 import { analyzeTrip } from '@/lib/driving-analysis';
 import { formatTimeWithSeconds } from '@/lib/trip-format';

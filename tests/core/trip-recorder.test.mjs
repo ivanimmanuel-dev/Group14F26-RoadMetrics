@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createTripRecorder, clearSavedRecordingCheckpoint } from '../src/lib/trip-recorder.ts';
-import { createPendingTripStore } from '../src/lib/pending-trip-store.ts';
+import { createTripRecorder, clearSavedRecordingCheckpoint } from '../../src/lib/trip-recorder.ts';
+import { createPendingTripStore } from '../../src/lib/pending-trip-store.ts';
 
 function deferred() {
   let resolve, reject;

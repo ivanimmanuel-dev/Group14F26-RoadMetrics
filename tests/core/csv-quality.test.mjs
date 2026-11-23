@@ -1,12 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { createCsvTestTrip } from '../src/fixtures/csv-test-trip.ts';
-import { createCsvTestTripLoader } from '../src/lib/csv-test-trip-loader.ts';
-import { validateTripQuality } from '../src/lib/trip-quality.ts';
-import { calculateTripStatistics } from '../src/lib/trip-statistics.ts';
-import { createLocalTripStore } from '../src/lib/local-trip-store.ts';
-import { createPendingTripStore } from '../src/lib/pending-trip-store.ts';
+import { createCsvTestTrip } from '../../src/fixtures/csv-test-trip.ts';
+import { createCsvTestTripLoader } from '../../src/lib/csv-test-trip-loader.ts';
+import { validateTripQuality } from '../../src/lib/trip-quality.ts';
+import { calculateTripStatistics } from '../../src/lib/trip-statistics.ts';
+import { createLocalTripStore } from '../../src/lib/local-trip-store.ts';
+import { createPendingTripStore } from '../../src/lib/pending-trip-store.ts';
 
 const identity = { id: '00000000-0000-4000-8000-000000000079', driverProfileId: 'driver' };
 const fixture = () => createCsvTestTrip(identity);
@@ -36,7 +36,7 @@ test('synthetic CSV has the current quality-policy baseline without modifying ra
 });
 test('every source row retains its coordinates, speed, source and Toronto wall clock', () => {
   const rows = readFileSync(
-    new URL('../src/fixtures/csv/Synthetic Test Trip.csv', import.meta.url),
+    new URL('../../src/fixtures/csv/Synthetic Test Trip.csv', import.meta.url),
     'utf8',
   )
     .trimEnd()

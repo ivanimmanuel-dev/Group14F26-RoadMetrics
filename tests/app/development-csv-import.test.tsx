@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import DevelopmentCsvImport from '../src/components/development-csv-import';
+import DevelopmentCsvImport from '../../src/components/development-csv-import';
 import { cloudTrips } from '@/storage/cloud-trips';
 import { getCurrentDriverProfile } from '@/lib/auth';
 import { buildTripHistory } from '@/lib/trip-history';

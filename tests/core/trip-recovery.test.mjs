@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createTripRecorder } from '../src/lib/trip-recorder.ts';
-import { validateTripQuality } from '../src/lib/trip-quality.ts';
+import { createTripRecorder } from '../../src/lib/trip-recorder.ts';
+import { validateTripQuality } from '../../src/lib/trip-quality.ts';
 
 const originalDriver = {
   id: 'recovery-driver',

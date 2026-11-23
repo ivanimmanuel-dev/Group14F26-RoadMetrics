@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {
   createDriverProfileService,
   validateDriverDisplayName,
-} from '../src/lib/driver-profiles.ts';
+} from '../../src/lib/driver-profiles.ts';
 
 function harness() {
   let owner = 'account-a';

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createAnalysisAttemptReports } from '../src/lib/analysis-attempts.ts';
-import { startSavedTripAnalysis } from '../src/storage/saved-trip-analysis.ts';
+import { createAnalysisAttemptReports } from '../../src/lib/analysis-attempts.ts';
+import { startSavedTripAnalysis } from '../../src/storage/saved-trip-analysis.ts';
 function setup() {
   const disk = new Map();
   const reportsOnDisk = () =>

@@ -4,8 +4,8 @@ import {
   calculateDrivingProgress,
   loadDrivingProgress,
   progressPeriods,
-} from '../src/lib/driving-progress.ts';
-import { PROTOTYPE_ANALYSIS_POLICY } from '../src/lib/driving-analysis.ts';
+} from '../../src/lib/driving-progress.ts';
+import { PROTOTYPE_ANALYSIS_POLICY } from '../../src/lib/driving-analysis.ts';
 
 const dates = { startDate: '2026-11-18', endDate: '2026-11-18' };
 function entry(id, startedAt, score, options = {}) {

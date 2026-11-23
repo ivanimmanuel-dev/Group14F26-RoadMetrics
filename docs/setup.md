@@ -52,7 +52,7 @@ The hosted analysis-storage check requires `EXPO_PUBLIC_SUPABASE_URL`, `EXPO_PUB
 
 ```bash
 node --experimental-strip-types scripts/verify-analysis-storage.mjs
-node --experimental-strip-types scripts/verify-csv-database-roundtrip.mjs
+node --experimental-strip-types scripts/verify-csv-storage.mjs
 ```
 
 The bundled CSV is synthetic and contains no observed journey. `scripts/generate-csv-fixture.mjs --check` checks that its generated module matches the source fixture. The database runners in `scripts/` use dedicated disposable local containers; inspect each runner's container checks before running it. They do not apply migrations to a hosted project.

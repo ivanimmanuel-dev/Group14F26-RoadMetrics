@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { detectDrivingEvents, PROTOTYPE_ANALYSIS_POLICY } from '../src/lib/driving-analysis.ts';
-import { validateTripQuality } from '../src/lib/trip-quality.ts';
+import { detectDrivingEvents, PROTOTYPE_ANALYSIS_POLICY } from '../../src/lib/driving-analysis.ts';
+import { validateTripQuality } from '../../src/lib/trip-quality.ts';
 
 const start = Date.parse('2026-11-15T12:00:00Z');
 const at = (seconds) => new Date(start + seconds * 1000).toISOString();

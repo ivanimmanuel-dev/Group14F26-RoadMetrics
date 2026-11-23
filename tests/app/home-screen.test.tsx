@@ -1,7 +1,7 @@
 jest.mock('@/components/staff-activity-entry', () => () => null);
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react-native';
 import * as Location from 'expo-location';
-import HomeScreen from '../src/app/index';
+import HomeScreen from '../../src/app/index';
 import { DeletedTripError } from '@/lib/pending-trip-store';
 import { cloudTrips } from '@/storage/cloud-trips';
 

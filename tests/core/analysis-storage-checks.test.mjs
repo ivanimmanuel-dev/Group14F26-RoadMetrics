@@ -1,12 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createCsvTestTrip } from '../src/fixtures/csv-test-trip.ts';
-import { analyzeTrip, PROTOTYPE_ANALYSIS_POLICY } from '../src/lib/driving-analysis.ts';
+import { createCsvTestTrip } from '../../src/fixtures/csv-test-trip.ts';
+import { analyzeTrip, PROTOTYPE_ANALYSIS_POLICY } from '../../src/lib/driving-analysis.ts';
 import {
   canonical,
   verifyForeignAccess,
   verifyReplacement,
-} from '../scripts/lib/analysis-storage-checks.mjs';
+} from '../../scripts/lib/analysis-storage-checks.mjs';
 
 const trip = createCsvTestTrip({ id: 'test-trip', driverProfileId: 'test-profile' });
 const original = analyzeTrip(trip);

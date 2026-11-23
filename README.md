@@ -37,8 +37,10 @@ RoadMetrics uses React Native, Expo SDK 58, Expo Router, and TypeScript. Supabas
 
 ### Checks
 
+Tests are grouped under `tests/core` for business logic and `tests/app` for screens and app adapters.
+
 ```bash
-node --experimental-strip-types --test "tests/*.test.mjs"
+npm run test:core
 npm test -- --runInBand
 npm run lint
 npx tsc --noEmit

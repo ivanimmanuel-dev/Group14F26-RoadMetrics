@@ -99,13 +99,11 @@ try {
   );
   registered = true;
   await result(
-    client
-      .from('driver_profiles')
-      .insert({
-        id: profileId,
-        account_id: data.user.id,
-        display_name: 'CSV verification (temporary)',
-      }),
+    client.from('driver_profiles').insert({
+      id: profileId,
+      account_id: data.user.id,
+      display_name: 'CSV verification (temporary)',
+    }),
   );
   const fresh = createClient(url, key, {
     ...options,

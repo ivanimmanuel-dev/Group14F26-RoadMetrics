@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {
   createSavedTripAnalysisQueue,
   startSavedTripAnalysis,
-} from '../src/storage/saved-trip-analysis.ts';
+} from '../../src/storage/saved-trip-analysis.ts';
 
 const trip = {
   id: 'trip',

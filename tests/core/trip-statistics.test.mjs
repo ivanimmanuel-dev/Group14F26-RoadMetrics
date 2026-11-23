@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { calculateTripStatistics, loadTripWithStatistics } from '../src/lib/trip-statistics.ts';
-import { statisticsExampleTrip } from '../src/fixtures/trips.ts';
+import { calculateTripStatistics, loadTripWithStatistics } from '../../src/lib/trip-statistics.ts';
+import { statisticsExampleTrip } from '../../src/fixtures/trips.ts';
 
 const trip = (changes = {}) => ({ ...statisticsExampleTrip, ...changes });
 const sample = (speed, speedUnit = 'm/s') => ({

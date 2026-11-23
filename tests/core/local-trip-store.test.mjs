@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { createLocalTripStore, SavedTripNotFoundError } from '../src/lib/local-trip-store.ts';
-import { loadTripWithStatistics } from '../src/lib/trip-statistics.ts';
-import { statisticsExampleTrip as example } from '../src/fixtures/trips.ts';
+import { createLocalTripStore, SavedTripNotFoundError } from '../../src/lib/local-trip-store.ts';
+import { loadTripWithStatistics } from '../../src/lib/trip-statistics.ts';
+import { statisticsExampleTrip as example } from '../../src/fixtures/trips.ts';
 
 function memoryStorage() {
   const records = new Map();

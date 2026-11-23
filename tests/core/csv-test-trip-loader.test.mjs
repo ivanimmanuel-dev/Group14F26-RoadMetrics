@@ -1,7 +1,7 @@
-import { DeletedTripError } from '../src/lib/pending-trip-store.ts';
+import { DeletedTripError } from '../../src/lib/pending-trip-store.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createCsvTestTripLoader } from '../src/lib/csv-test-trip-loader.ts';
+import { createCsvTestTripLoader } from '../../src/lib/csv-test-trip-loader.ts';
 const id = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 function harness() {
   const values = new Map(),

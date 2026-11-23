@@ -1,11 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createPendingTripStore, DeletedTripError } from '../src/lib/pending-trip-store.ts';
+import { createPendingTripStore, DeletedTripError } from '../../src/lib/pending-trip-store.ts';
 import {
   createTripRecorder,
   clearDeletedRecordingCheckpoint,
   isProfileRecording,
-} from '../src/lib/trip-recorder.ts';
+} from '../../src/lib/trip-recorder.ts';
 
 function storage(disk = new Map()) {
   return {
