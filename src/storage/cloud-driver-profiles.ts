@@ -1,10 +1,15 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { getCurrentDriverProfile } from '@/lib/auth';
+import { invalidateReadCache } from '@/lib/read-cache';
+import { listPendingTrips } from './cloud-trips';
+import { isProfileRecording } from '@/lib/trip-recorder';
 import { supabase } from '@/lib/supabase';
 import { createDriverProfileService } from '@/lib/driver-profiles';
 import type { DriverProfile } from '@/lib/auth';
 
 const columns = 'id, account_id, display_name';
 
-export const cloudDriverProfiles = createDriverProfileService({
+const profiles = createDriverProfileService({
   async list(owner) {
     const profiles: DriverProfile[] = [];
     // A second ordering key makes pagination stable for equal creation times.
@@ -43,3 +48,28 @@ export const cloudDriverProfiles = createDriverProfileService({
   if (!data.session) throw new Error('Please sign in first.');
   return data.session.user.id;
 });
+
+
+export const cloudDriverProfiles = {
+  ...profiles,
+  async delete(profileId: string): Promise<void> {
+    const current = await getCurrentDriverProfile();
+    if (profileId === current.id) throw Error('Select another driver before deleting this profile.');
+    const owner = current.account_id;
+    const checkpoint = await AsyncStorage.getItem(`roadmetrics:active:v1:${owner}:${profileId}`);
+    const active = checkpoint ? JSON.parse(checkpoint) : null;
+    if (isProfileRecording(owner, profileId) || active && (active.endedAt === null || ['saving', 'save-failed'].includes(active.status))
+      || (await listPendingTrips()).some(trip => trip.driverProfileId === profileId)) {
+      throw Error("Finish and save this driver's pending trips before deleting their profile.");
+    }
+    const session = await supabase.auth.getSession();
+    if (session.error) throw session.error;
+    if (session.data.session?.user.id !== owner) throw Error('The signed-in account changed.');
+    const { data, error } = await supabase.from('driver_profiles').delete()
+      .eq('id', profileId).eq('account_id', owner).select('id').maybeSingle();
+    if (error?.code === '23503') throw Error("Delete this driver's saved trips before deleting their profile.");
+    if (error) throw Error(error.message);
+    if (!data) throw Error('This driver profile is no longer available.');
+    invalidateReadCache();
+  },
+};

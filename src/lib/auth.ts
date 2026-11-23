@@ -1,3 +1,4 @@
+import { invalidateReadCache } from './read-cache';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { supabase } from './supabase';
 import { isProfileRecording } from './trip-recorder';
@@ -91,6 +92,7 @@ export async function selectDriverProfile(profile: DriverProfile): Promise<void>
     const session = await supabase.auth.getSession();
     if (session.error) throw session.error;
     if (session.data.session?.user.id !== profile.account_id) throw new Error('The signed-in account changed.');
+    invalidateReadCache();
     cachedDriverProfile = profile;
   } finally { selecting = false; }
 }
@@ -108,6 +110,7 @@ export async function signUp(email: string, password: string) {
   return { needsEmailConfirmation: false };
 }
 export async function signOut() {
+  invalidateReadCache();
   const { error } = await supabase.auth.signOut();
   if (error) throw error;
   cachedDriverProfile = null;

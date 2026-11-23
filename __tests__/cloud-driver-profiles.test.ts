@@ -1,3 +1,7 @@
+jest.mock('@react-native-async-storage/async-storage', () => require('@react-native-async-storage/async-storage/jest/async-storage-mock'));
+jest.mock('@/lib/auth', () => ({ getCurrentDriverProfile: jest.fn() }));
+jest.mock('@/storage/cloud-trips', () => ({ listPendingTrips: jest.fn() }));
+jest.mock('@/lib/trip-recorder', () => ({ isProfileRecording: jest.fn(() => false) }));
 import { supabase } from '@/lib/supabase';
 import { cloudDriverProfiles } from '@/storage/cloud-driver-profiles';
 

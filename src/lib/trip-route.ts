@@ -7,6 +7,7 @@ export type TripRoute = {
   segments: RoutePoint[][];
   points: RoutePoint[];
   locatedReadings: number;
+  hasGaps: boolean;
 };
 
 function toPoint(sample: TripSample): RoutePoint {
@@ -15,7 +16,7 @@ function toPoint(sample: TripSample): RoutePoint {
 
 /** Joins consecutive readings into lines. A gap or interruption starts a new line. */
 export function buildTripRoute(trip: Trip): TripRoute {
-  const { samples, intervals } = validateTripQuality(trip);
+  const { samples, intervals, gaps } = validateTripQuality(trip);
   const segments: RoutePoint[][] = [];
   let current: RoutePoint[] = [];
 
@@ -36,5 +37,10 @@ export function buildTripRoute(trip: Trip): TripRoute {
 
   const locatedReadings = samples.filter(sample => !sample.qualityFlags.includes('invalid-coordinates')).length;
 
-  return { segments, points: segments.flat(), locatedReadings };
+  return {
+    segments,
+    points: segments.flat(),
+    locatedReadings,
+    hasGaps: gaps.some(interval => interval.seconds === null || interval.seconds > 0),
+  };
 }

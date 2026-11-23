@@ -1,4 +1,5 @@
 import 'react-native-url-polyfill/auto';
+import { invalidateReadCache } from '@/lib/read-cache';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createClient, processLock } from '@supabase/supabase-js';
 import { AppState, Platform } from 'react-native';
@@ -29,3 +30,10 @@ if (Platform.OS !== 'web') {
     }
   });
 }
+
+let cacheOwner: string | null | undefined;
+supabase.auth.onAuthStateChange((event, session) => {
+  const owner = session?.user.id ?? null;
+  if (owner !== cacheOwner || event === 'SIGNED_OUT') invalidateReadCache();
+  cacheOwner = owner;
+});

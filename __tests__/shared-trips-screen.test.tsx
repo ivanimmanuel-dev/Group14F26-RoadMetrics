@@ -1,12 +1,18 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react-native';
 import { AppState } from 'react-native';
 
-import SharedTripsScreen from '@/app/trips/shared';
+import SharedTripsScreen from '@/components/trips/shared-trips-screen';
+import { router } from 'expo-router';
+import { DefaultTheme, ThemeProvider } from 'expo-router/react-navigation';
 import { DriverProfileProvider } from '@/components/driver-profile-context';
 import { cloudSharedResults, type SharedRoutePage, type SharedTripPage } from '@/storage/cloud-shared-results';
 
 jest.mock('expo-router', () => ({
-  Link: require('react-native').Text,
+  Stack: { Screen: ({ options }: { options: { title: string } }) => {
+    const { Text } = require('react-native');
+    return <Text accessibilityRole="header">{options.title}</Text>;
+  } },
+  router: { push: jest.fn() },
   useFocusEffect: (callback: () => void | (() => void)) => require('react').useEffect(callback, [callback]),
 }));
 jest.mock('@/components/screen-safe-area', () => ({ ScreenSafeArea: require('react-native').View }));
@@ -31,7 +37,7 @@ const routePage: SharedRoutePage = {
   startedAt: '2026-11-19T12:00:00Z', endedAt: '2026-11-19T12:01:10Z',
   interruptions: [], samples: [],
 };
-const openScreen = () => render(<DriverProfileProvider value={viewer}><SharedTripsScreen /></DriverProfileProvider>);
+const renderScreen = (driverId?: string) => <ThemeProvider value={DefaultTheme}><DriverProfileProvider value={viewer}><SharedTripsScreen driverId={driverId} /></DriverProfileProvider></ThemeProvider>;
 
 jest.setTimeout(120_000);
 beforeEach(() => {
@@ -44,19 +50,29 @@ beforeEach(() => {
 afterEach(async () => { await cleanup(); jest.restoreAllMocks(); });
 
 test('a summary grant shows shared scores without making a route request', async () => {
-  await openScreen();
+  const view = await render(renderScreen());
   await fireEvent.press(await screen.findByText(driver.displayName));
-  expect(await screen.findByText('Score 96')).toBeTruthy();
+  expect(router.push).toHaveBeenCalledWith({ pathname: '/trips/shared/[driverId]', params: { driverId: driver.id } });
+  await view.rerender(renderScreen(driver.id));
+  expect(await screen.findByText('96')).toBeTruthy();
+  expect(screen.getByRole('header', { name: 'Shared by Shared driver' })).toBeTruthy();
   expect(screen.getByText('Summaries only')).toBeTruthy();
   expect(screen.queryByText('View route')).toBeNull();
   expect(service.getRoute).not.toHaveBeenCalled();
 });
 
 test('refresh removes a displayed route after scope reduction and clears results after revocation', async () => {
-  service.listTrips.mockResolvedValue({ ...summaries, scope: 'summary_and_route' });
-  await openScreen();
-  await fireEvent.press(await screen.findByText(driver.displayName));
-  await fireEvent.press(await screen.findByText('View route'));
+  service.listTrips.mockResolvedValue({ ...summaries, scope: 'summary_and_route', trips: [
+    ...summaries.trips, { ...summaries.trips[0], id: 'other-trip', score: 82 },
+  ] });
+  await render(renderScreen(driver.id));
+  await fireEvent.press((await screen.findAllByText('View route'))[0]);
+  expect(await screen.findByText('Shared route map')).toBeTruthy();
+  expect(screen.getByText('82')).toBeTruthy();
+  await fireEvent.press(screen.getByText('Hide route'));
+  expect(screen.queryByText('Shared route map')).toBeNull();
+  expect(screen.getByText('82')).toBeTruthy();
+  await fireEvent.press((await screen.findAllByText('View route'))[0]);
   expect(await screen.findByText('Shared route map')).toBeTruthy();
 
   service.listTrips.mockResolvedValue(summaries);
@@ -67,5 +83,5 @@ test('refresh removes a displayed route after scope reduction and clears results
   service.listDrivers.mockResolvedValue([]);
   await fireEvent.press(screen.getByText('Refresh shared results'));
   expect(await screen.findByText('Shared result unavailable')).toBeTruthy();
-  expect(screen.queryByText('Score 96')).toBeNull();
+  expect(screen.queryByText('96')).toBeNull();
 });

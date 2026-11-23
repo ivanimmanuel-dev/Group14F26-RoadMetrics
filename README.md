@@ -5,10 +5,10 @@ RoadMetrics is a mobile driving tracker. Record a trip, revisit its route and dr
 ## What you can do
 
 - **Record and review trips.** Select a driver profile, then use **Start Trip** and **End Trip** on Home. Open a saved trip in **Trips** to see its route, duration, and top speed. **View driving analysis** shows your score and the readings behind each driving event.
-- **Track your progress.** Open **View driving progress** on Home to compare your results with the previous period.
-- **Share driving results.** Under **Manage drivers → Manage sharing**, give an existing account access to **Summaries only** or **Summaries and routes** for the selected driver. You can change or revoke access anytime. Viewers find shared results under **Trips → Shared with me**.
+- **Track your progress.** Open the **Progress** tab to compare your results with the previous period.
+- **Share driving results.** Under **Profile → Manage sharing**, give an existing account access to **Summaries only** or **Summaries and routes** for the selected driver. You can change or revoke access anytime. Viewers find shared results under **Trips → Shared with me**.
 - **Pick up after an interruption.** Reopen the app to resume or end an interrupted recording. If a save fails, RoadMetrics keeps a draft you can retry when you reconnect.
-- **Manage saved trips.** Open a trip you own and tap **Delete trip** to remove it. Staff accounts can also view aggregate trip and analysis counts under **Staff activity**.
+- **Manage saved trips.** Open a trip you own and tap **Delete trip** to remove it. Staff accounts can also view aggregate trip and analysis counts under **Profile → Staff activity**.
 
 ## Run RoadMetrics
 

@@ -1,4 +1,5 @@
 import { createCsvTestTrip, CSV_TEST_TRIP } from '../fixtures/csv-test-trip.ts';
+import { DeletedTripError } from './pending-trip-store.ts';
 import type { Trip } from '../types/trip';
 
 export interface CsvImportProfile { id: string; accountId: string }
@@ -24,7 +25,7 @@ export function createCsvTestTripLoader(deps: Dependencies) {
     const profile = await deps.profile();
     if (!profile.id.trim() || !profile.accountId.trim()) throw Error('Select an owned driver profile before importing.');
     const key = `roadmetrics:csv-fixture:v1:${encodeURIComponent(profile.accountId)}:${encodeURIComponent(profile.id)}:${CSV_TEST_TRIP.version}`;
-    const id = await serialize(key, async () => {
+    let id = await serialize(key, async () => {
       const existing = await deps.storage.getItem(key);
       if (existing !== null) {
         if (!UUID.test(existing)) throw Error('The saved CSV test-trip identity is invalid. It was retained to avoid creating a duplicate.');
@@ -35,13 +36,33 @@ export function createCsvTestTripLoader(deps: Dependencies) {
       await deps.storage.setItem(key, next); // Persist BEFORE a potentially acknowledged upload.
       return next;
     });
-    const current = await deps.profile();
-    if (current.id !== profile.id || current.accountId !== profile.accountId) {
-      throw Error('The account or selected driver changed. Import again for the current driver.');
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const current = await deps.profile();
+      if (current.id !== profile.id || current.accountId !== profile.accountId) {
+        throw Error('The account or selected driver changed. Import again for the current driver.');
+      }
+      const trip = createCsvTestTrip({ id, driverProfileId: profile.id });
+      try {
+        await deps.saveTrip(trip, profile.accountId);
+        return trip;
+      } catch (error) {
+        if (!(error instanceof DeletedTripError) || attempt !== 0) throw error;
+        const deletedId = id;
+        // Only a confirmed deletion gets a new identity. Ordinary retries stay idempotent.
+        id = await serialize(key, async () => {
+          const existing = await deps.storage.getItem(key);
+          if (existing !== null && existing !== deletedId) {
+            if (!UUID.test(existing)) throw Error('The saved CSV test-trip identity is invalid.');
+            return existing;
+          }
+          const next = deps.uuid();
+          if (!UUID.test(next) || next === deletedId) throw Error('A new CSV test-trip identity could not be created.');
+          await deps.storage.setItem(key, next);
+          return next;
+        });
+      }
     }
-    const trip = createCsvTestTrip({ id, driverProfileId: profile.id });
-    await deps.saveTrip(trip, profile.accountId);
-    return trip;
+    throw Error('The CSV test trip could not be saved.');
   }
   return {
     load(): Promise<Trip> {

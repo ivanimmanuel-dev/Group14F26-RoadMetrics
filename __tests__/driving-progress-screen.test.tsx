@@ -1,4 +1,6 @@
+import { AccessibilityInfo } from 'react-native';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react-native';
+import { DefaultTheme, ThemeProvider } from 'expo-router/react-navigation';
 import DrivingProgressScreen from '@/components/driving-progress-screen';
 import { DriverProfileProvider } from '@/components/driver-profile-context';
 import { calculateDrivingProgress, progressPeriods, type ProgressDates } from '@/lib/driving-progress';
@@ -21,26 +23,37 @@ function known(id: string, dates: ProgressDates) {
   }));
   return calculateDrivingProgress(entries, id, dates);
 }
-const ui = (driver: DriverProfile = profile) => <DriverProfileProvider value={driver}><DrivingProgressScreen /></DriverProfileProvider>;
+const ui = (driver: DriverProfile = profile) => <ThemeProvider value={DefaultTheme}><DriverProfileProvider value={driver}><DrivingProgressScreen /></DriverProfileProvider></ThemeProvider>;
 jest.setTimeout(120_000);
-beforeEach(() => { load.mockReset(); load.mockImplementation(async (id, dates) => known(id, dates)); });
-afterEach(async () => { await cleanup(); });
+beforeEach(() => { jest.spyOn(AccessibilityInfo, 'isReduceMotionEnabled').mockResolvedValue(true); load.mockReset(); load.mockImplementation(async (id, dates) => known(id, dates)); });
+afterEach(async () => { await cleanup(); jest.restoreAllMocks(); });
 
 test('shows selected driver, both periods, stored measures and applies a requested range', async () => {
-  await render(ui()); await screen.findByText('Average score: 80.0');
-  expect(screen.getByText('Driver: Test driver')).toBeTruthy();
-  expect(screen.getByText('Previous period')).toBeTruthy(); expect(screen.getByText('Average score: 60.0')).toBeTruthy();
-  expect(screen.getByText('Average score change: +20.0 points')).toBeTruthy();
+  await render(ui()); await screen.findByLabelText('AVERAGE SCORE 80 out of 100');
+  expect(screen.queryByText('Driver: Test driver')).toBeNull();
+  expect(screen.getByText('↑ 20 points')).toBeTruthy();
+  await fireEvent.press(screen.getByText('Custom'));
   await fireEvent.changeText(screen.getByLabelText('Progress start date'), '2026-11-01');
   await fireEvent.changeText(screen.getByLabelText('Progress end date'), '2026-11-07');
-  await fireEvent.press(screen.getByText('Show progress'));
-  await screen.findByText('2026-11-01 to 2026-11-07');
+  await fireEvent.press(screen.getByText('Apply dates'));
+  await screen.findByText('November 1, 2026 – November 7, 2026');
   expect(load).toHaveBeenLastCalledWith('driver', { startDate: '2026-11-01', endDate: '2026-11-07' });
 });
+test('Last 30 days applies an inclusive range without opening the date form', async () => {
+  await render(ui());
+  await screen.findByLabelText('AVERAGE SCORE 80 out of 100');
+  expect(progressPeriods(load.mock.calls[0][1]).selected.dayCount).toBe(7);
+  await fireEvent.press(screen.getByText('Last 30 days'));
+  await screen.findByText('↑ 20 points');
+  expect(progressPeriods(load.mock.calls[1][1]).selected.dayCount).toBe(30);
+  expect(screen.queryByLabelText('Progress start date')).toBeNull();
+});
+
 test('invalid dates show validation without requesting misleading results', async () => {
-  await render(ui()); await screen.findByText('Average score: 80.0');
+  await render(ui()); await screen.findByLabelText('AVERAGE SCORE 80 out of 100');
+  await fireEvent.press(screen.getByText('Custom'));
   await fireEvent.changeText(screen.getByLabelText('Progress start date'), '2026-02-30');
-  await fireEvent.press(screen.getByText('Show progress'));
+  await fireEvent.press(screen.getByText('Apply dates'));
   expect(await screen.findByText('Use valid dates in YYYY-MM-DD format.')).toBeTruthy();
   expect(load).toHaveBeenCalledTimes(1);
 });
@@ -48,15 +61,15 @@ test('failed load offers retry and an empty period keeps score unavailable', asy
   load.mockRejectedValueOnce(Error('Offline')).mockImplementation(async (id, dates) => calculateDrivingProgress([], id, dates));
   await render(ui()); await screen.findByText('Offline');
   await fireEvent.press(screen.getByText('Retry progress'));
-  expect(await screen.findAllByText('No trips in this period.')).toHaveLength(2);
-  expect(screen.getAllByText('Average score: Unavailable')).toHaveLength(2);
+  expect(await screen.findByText('No trips in this period.')).toBeTruthy();
+  expect(screen.getByLabelText('AVERAGE SCORE unavailable')).toBeTruthy();
 });
 test('manual refresh removes a now-deleted trip from displayed totals', async () => {
-  await render(ui()); await screen.findByText('Average score: 80.0');
+  await render(ui()); await screen.findByLabelText('AVERAGE SCORE 80 out of 100');
   load.mockImplementation(async (id, dates) => calculateDrivingProgress([], id, dates));
   await fireEvent.press(screen.getByText('Refresh progress'));
-  await screen.findAllByText('No trips in this period.');
-  expect(screen.queryByText('Average score: 80.0')).toBeNull();
+  await screen.findByText('No trips in this period.');
+  expect(screen.queryByLabelText('AVERAGE SCORE 80 out of 100')).toBeNull();
 });
 test('a late result from a previous account/driver cannot appear after selection changes', async () => {
   let resolve!: (value: ReturnType<typeof calculateDrivingProgress>) => void;
@@ -65,22 +78,23 @@ test('a late result from a previous account/driver cannot appear after selection
   const view = await render(ui());
   const oldDates = load.mock.calls[0][1];
   await view.rerender(ui({ id: 'other-driver', account_id: 'other-owner', display_name: 'Other driver' }));
-  await screen.findAllByText('No trips in this period.');
+  await screen.findByText('No trips in this period.');
   await act(async () => { resolve(known('driver', oldDates)); await pending; });
-  expect(screen.getByText('Driver: Other driver')).toBeTruthy();
-  expect(screen.queryByText('Average score: 80.0')).toBeNull();
+  expect(screen.queryByText('Driver: Other driver')).toBeNull();
+  expect(screen.queryByLabelText('AVERAGE SCORE 80 out of 100')).toBeNull();
 });
 
 
-test('keyboard Done applies the phone test range and clears the pending-date notice', async () => {
-  await render(ui()); await screen.findByText('Average score: 80.0');
+test('keyboard Done applies the custom range and closes the date form', async () => {
+  await render(ui()); await screen.findByLabelText('AVERAGE SCORE 80 out of 100');
+  await fireEvent.press(screen.getByText('Custom'));
   await fireEvent.changeText(screen.getByLabelText('Progress start date'), '2026-11-01');
   await fireEvent.changeText(screen.getByLabelText('Progress end date'), '2026-11-19');
-  expect(screen.getByText('Dates changed. Tap Show progress or Done to apply them.')).toBeTruthy();
+
   await fireEvent(screen.getByLabelText('Progress end date'), 'submitEditing', { nativeEvent: { text: '2026-11-19' } });
-  expect(await screen.findByText('2026-11-01 to 2026-11-19')).toBeTruthy();
-  expect(screen.getByText('Comparison uses the preceding 19 calendar days.')).toBeTruthy();
-  expect(screen.queryByText('Dates changed. Tap Show progress or Done to apply them.')).toBeNull();
+  expect(await screen.findByText('November 1, 2026 – November 19, 2026')).toBeTruthy();
+  expect(screen.getByText('↑ 20 points')).toBeTruthy();
+  expect(screen.queryByLabelText('Progress start date')).toBeNull();
 });
 
 
@@ -93,9 +107,8 @@ test('phone progress durations are readable while stored comparison values remai
     return result;
   });
   await render(ui());
-  expect(await screen.findByText('Recorded duration: 27.0 s · Unknown duration: 0 trips')).toBeTruthy();
-  expect(screen.getByText(/27.0 s analysed/)).toBeTruthy();
-  expect(screen.getByText(/\(1 trips, 0\.0 usable seconds\)/)).toBeTruthy();
+  await screen.findByLabelText('AVERAGE SCORE 80 out of 100');
+  expect(screen.getByText('0 hr 0 min')).toBeTruthy();
   expect(screen.queryByText(/26.987000/)).toBeNull();
-  expect(screen.getByText('Average score change: +20.0 points')).toBeTruthy();
+  expect(screen.getByText('↑ 20 points')).toBeTruthy();
 });

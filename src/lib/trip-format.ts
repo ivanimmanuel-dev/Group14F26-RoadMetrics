@@ -20,10 +20,19 @@ export function parseTimestamp(value: string | null): Date | null {
   return Number.isNaN(date.getTime()) ? null : date;
 }
 
+const dateFormatters = new Map<string, Intl.DateTimeFormat>();
+
 function format(value: string | null, options: Intl.DateTimeFormatOptions, { locale, timeZone }: FormatOptions) {
   const date = parseTimestamp(value);
   if (!date) return UNAVAILABLE;
-  return new Intl.DateTimeFormat(locale, { ...options, timeZone }).format(date);
+  const key = JSON.stringify([locale, timeZone, timeZone ? null : date.getTimezoneOffset(), options]);
+  let formatter = dateFormatters.get(key);
+  if (!formatter) {
+    formatter = new Intl.DateTimeFormat(locale, { ...options, timeZone });
+    if (dateFormatters.size >= 32) dateFormatters.delete(dateFormatters.keys().next().value!);
+    dateFormatters.set(key, formatter);
+  }
+  return formatter.format(date);
 }
 
 /** "November 2, 2026" */

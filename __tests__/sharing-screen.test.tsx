@@ -1,13 +1,15 @@
+import { useLocalSearchParams } from 'expo-router';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react-native';
 
-import SharingScreen from '@/app/trips/sharing';
+import SharingScreen from '@/app/profile/sharing';
 import { DriverProfileProvider } from '@/components/driver-profile-context';
 import { cloudViewerGrants } from '@/storage/cloud-viewer-grants';
 
 jest.mock('expo-router', () => ({
-  Link: require('react-native').Text,
+  useLocalSearchParams: jest.fn(() => ({})), router: { setParams: jest.fn() },
   useFocusEffect: (callback: () => void | (() => void)) => require('react').useEffect(callback, [callback]),
 }));
+jest.mock('@/components/trips/fade-pressable', () => ({ FadePressable: require('react-native').Pressable }));
 jest.mock('@/components/screen-safe-area', () => ({ ScreenSafeArea: require('react-native').View }));
 jest.mock('@/storage/cloud-viewer-grants', () => ({
   cloudViewerGrants: { list: jest.fn(), grant: jest.fn(), changeScope: jest.fn(), revoke: jest.fn() },
@@ -21,6 +23,7 @@ const showSharing = () => render(<DriverProfileProvider value={profile}><Sharing
 jest.setTimeout(120_000);
 beforeEach(() => {
   jest.resetAllMocks();
+  jest.mocked(useLocalSearchParams).mockReturnValue({});
   service.list.mockResolvedValue([]);
   service.grant.mockResolvedValue(undefined);
   service.revoke.mockResolvedValue(undefined);
@@ -32,7 +35,7 @@ test('rejects an invalid address and keeps the valid address after a failed gran
   await showSharing();
   await screen.findByText('No viewers yet.');
   await fireEvent.press(screen.getByText('Grant access'));
-  expect(await screen.findByText('Enter the viewer’s email address.')).toBeTruthy();
+  expect(await screen.findByText('Enter a viewer email address.')).toBeTruthy();
   expect(service.grant).not.toHaveBeenCalled();
   await fireEvent.changeText(screen.getByLabelText('Viewer email'), viewer.viewer_email);
   await fireEvent.press(screen.getByText('Summaries and routes'));
@@ -56,11 +59,22 @@ test('reloads the current viewers after a grant is saved', async () => {
 test('only removes access after confirmation', async () => {
   service.list.mockResolvedValueOnce([viewer]).mockResolvedValueOnce([]);
   await showSharing();
-  await fireEvent.press(await screen.findByText('Remove access'));
+  await fireEvent.press(await screen.findByText('Revoke access'));
   await fireEvent.press(screen.getByText('Cancel'));
   expect(service.revoke).not.toHaveBeenCalled();
-  await fireEvent.press(screen.getByText('Remove access'));
-  await fireEvent.press(screen.getByText('Confirm removal'));
+  await fireEvent.press(screen.getByText('Revoke access'));
+  await fireEvent.press(screen.getByText('Revoke access'));
   expect(service.revoke).toHaveBeenCalledWith(profile.id, viewer.id);
   expect(await screen.findByText('No viewers yet.')).toBeTruthy();
+});
+
+
+test('scope changes are selected explicitly and saved once', async () => {
+  service.list.mockResolvedValue([viewer]);
+  await showSharing();
+  await fireEvent.press(await screen.findByText('Change access'));
+  const choices = screen.getAllByRole('radio');
+  await fireEvent.press(choices[3]);
+  await fireEvent.press(screen.getByText('Save'));
+  expect(service.changeScope).toHaveBeenCalledWith(profile.id, viewer.id, 'summary_and_route');
 });

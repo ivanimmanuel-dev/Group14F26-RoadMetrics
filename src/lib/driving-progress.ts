@@ -3,7 +3,9 @@ import type { TripAnalysis } from '../types/driving-analysis';
 import { timestampMilliseconds } from './trip-statistics.ts';
 
 export type ProgressTrip = Pick<Trip, 'id' | 'driverProfileId' | 'startedAt' | 'endedAt' | 'status' | 'source' | 'isExample'>;
-export interface ProgressEntry { trip: ProgressTrip; analysis: TripAnalysis | null }
+type SummaryAnalysis<T> = T extends TripAnalysis ? Omit<T, 'events'> & { events: Pick<TripAnalysis['events'][number], 'kind'>[] } : never;
+export type ProgressAnalysis = SummaryAnalysis<TripAnalysis>;
+export interface ProgressEntry { trip: ProgressTrip; analysis: ProgressAnalysis | null }
 export interface ProgressDates { startDate: string; endDate: string; timeZone?: string }
 export interface DatePeriod { startDate: string; endDate: string; dayCount: number }
 const DAY = 86_400_000;
@@ -41,7 +43,7 @@ function dateFormatter(timeZone: string) {
 function within(date: string, period: DatePeriod) { return date >= period.startDate && date <= period.endDate; }
 const nonnegative = (value: number | null) => value !== null && Number.isFinite(value) && value >= 0;
 const coverage = (value: number | null) => nonnegative(value) && value! <= 1;
-function policyKey(analysis: TripAnalysis) {
+function policyKey(analysis: ProgressAnalysis) {
   const p = analysis.policy;
   return JSON.stringify([p.version, p.accelerationThresholdMps2, p.brakingThresholdMps2, p.speedThresholdKmh,
     p.minimumEventIntervals, p.maximumScore, p.minimumDurationSeconds, p.minimumSpeedCoverage,
@@ -50,7 +52,7 @@ function policyKey(analysis: TripAnalysis) {
 function summarize(entries: readonly ProgressEntry[], period: DatePeriod) {
   // Examples are visible in counts but cannot establish real driving improvement.
   const real = entries.filter(entry => !entry.trip.isExample);
-  const analysed = real.filter((entry): entry is ProgressEntry & { analysis: TripAnalysis } => entry.analysis !== null);
+  const analysed = real.filter((entry): entry is ProgressEntry & { analysis: ProgressAnalysis } => entry.analysis !== null);
   const scored = analysed.filter(entry => entry.analysis.status === 'complete'
     && nonnegative(entry.analysis.score) && entry.analysis.score! <= entry.analysis.policy.maximumScore);
   let recordedDurationSeconds = 0, unknownDurationTripCount = 0;

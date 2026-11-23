@@ -1,3 +1,4 @@
+import { DeletedTripError } from '../src/lib/pending-trip-store.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createCsvTestTripLoader } from '../src/lib/csv-test-trip-loader.ts';
@@ -51,4 +52,26 @@ test('missing profile/account and invalid UUID generation are readable failures'
   const h=harness();h.switchTo({id:'',accountId:''});await assert.rejects(h.loader.load(),/owned driver/);
   h.switchTo({id:'driver-A',accountId:'account-A'});h.deps.uuid=()=>'';await assert.rejects(h.loader.load(),/identity/);
   assert.equal(h.saved.length,0);
+});
+
+
+test('a confirmed deleted fixture is imported with a fresh persistent ID', async()=>{
+  const h=harness();const old=await h.loader.load();
+  h.deps.saveTrip=async(trip,owner)=>{if(trip.id===old.id)throw new DeletedTripError();h.saved.push({trip,owner});};
+  const fresh=await h.loader.load();assert.notEqual(fresh.id,old.id);assert.equal(h.ids,2);
+  const reopened=await createCsvTestTripLoader(h.deps).load();assert.equal(reopened.id,fresh.id);
+});
+
+test('overlapping reimports of a deleted fixture allocate only one replacement', async()=>{
+  const h=harness();const old=await h.loader.load();
+  h.deps.saveTrip=async(trip)=>{if(trip.id===old.id)throw new DeletedTripError();};
+  const [a,b]=await Promise.all([h.loader.load(),createCsvTestTripLoader(h.deps).load()]);
+  assert.equal(a.id,b.id);assert.notEqual(a.id,old.id);assert.equal(h.ids,2);
+});
+
+test('an offline retry after replacement retains the new ID',async()=>{
+  const h=harness();const old=await h.loader.load();
+  h.deps.saveTrip=async(trip)=>{if(trip.id===old.id)throw new DeletedTripError();throw Error('offline');};
+  await assert.rejects(h.loader.load(),/offline/);
+  h.deps.saveTrip=async()=>{};const fresh=await h.loader.load();assert.notEqual(fresh.id,old.id);assert.equal(h.ids,2);
 });

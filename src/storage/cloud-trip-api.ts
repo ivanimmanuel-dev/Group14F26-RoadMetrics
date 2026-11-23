@@ -1,3 +1,5 @@
+import { invalidateReadCache } from '@/lib/read-cache';
+import { ownedRead } from './owned-read';
 import { DeletedTripError } from '@/lib/pending-trip-store';
 import { supabase } from '@/lib/supabase';
 import { SavedTripNotFoundError } from '@/lib/local-trip-store';
@@ -66,10 +68,11 @@ async function readTrip(row: TripRow): Promise<Trip> {
   };
 }
 
-export const cloudTrips = {
+const remoteTrips = {
   async deleteTrip(driverProfileId: string, tripId: string): Promise<void> {
     const { error } = await supabase.rpc('delete_trip', { profile_id: driverProfileId, trip_id: tripId });
     if (error) throw new Error(error.message);
+    invalidateReadCache();
   },
   async saveTrip(trip: Trip): Promise<void> {
     const { error } = await supabase.rpc('save_trip', { payload: trip });
@@ -77,18 +80,19 @@ export const cloudTrips = {
       throw new DeletedTripError();
     }
     if (error) throw error;
+    invalidateReadCache();
   },
 
-  async listTripSummaries(driverProfileId: string): Promise<TripHistoryEntry[]> {
+  async listTripSummaries(driverProfileId: string, limit = Infinity): Promise<TripHistoryEntry[]> {
     const trips: TripHistoryEntry[] = [];
-    for (let offset = 0; ; offset += 100) {
+    for (let offset = 0; offset < limit; offset += 100) {
       const { data, error } = await supabase
         .from('trips')
         .select('id, started_at, ended_at, source, status, is_example, trip_analysis(status, score)')
         .eq('driver_profile_id', driverProfileId)
         .order('started_at', { ascending: false, nullsFirst: false })
         .order('id')
-        .range(offset, offset + 99)
+        .range(offset, Math.min(offset + 99, limit - 1))
         .overrideTypes<HistoryRow[], { merge: false }>();
       if (error) throw error;
       const rows = data ?? [];
@@ -119,3 +123,12 @@ export const cloudTrips = {
   },
 };
 
+export const cloudTrips = {
+  ...remoteTrips,
+  listTripSummaries(profile: string, limit = Infinity) {
+    return ownedRead(['history', profile, String(limit)], () => remoteTrips.listTripSummaries(profile, limit));
+  },
+  getTrip(profile: string, trip: string) {
+    return ownedRead(['trip', profile, trip], () => remoteTrips.getTrip(profile, trip));
+  },
+};

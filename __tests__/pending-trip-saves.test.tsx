@@ -20,20 +20,22 @@ test('partial retry acknowledges only trips removed from the pending queue', asy
   retry.mockResolvedValue({ saved: 1, failed: 1 });
   const onSynced = jest.fn();
   await render(<PendingTripSaves onSynced={onSynced} />);
-  await screen.findByText(/2 trip\(s\) waiting/);
+  await screen.findByText('2 trips waiting to save');
   await fireEvent.press(screen.getByText('Retry pending saves'));
   expect(onSynced).toHaveBeenCalledWith(['saved']);
-  expect(await screen.findByText(/1 trip\(s\) still pending/)).toBeTruthy();
+  expect(await screen.findByText('Check your connection and retry.')).toBeTruthy();
+  expect(screen.getByText('1 trip waiting to save')).toBeTruthy();
 });
 test('a failed retry leaves the recorder acknowledgement untouched', async () => {
   list.mockResolvedValue([trip('failed')]);
   retry.mockResolvedValue({ saved: 0, failed: 1 });
   const onSynced = jest.fn();
   await render(<PendingTripSaves onSynced={onSynced} />);
-  await screen.findByText(/1 trip\(s\) waiting/);
+  await screen.findByText('1 trip waiting to save');
   await fireEvent.press(screen.getByText('Retry pending saves'));
   expect(onSynced).not.toHaveBeenCalled();
-  expect(await screen.findByText(/1 trip\(s\) still pending/)).toBeTruthy();
+  expect(await screen.findByText('Check your connection and retry.')).toBeTruthy();
+  expect(screen.getByText('1 trip waiting to save')).toBeTruthy();
 });
 
 
@@ -42,7 +44,7 @@ test('a remotely deleted draft is removed without acknowledging it as a saved tr
   retry.mockResolvedValue({ saved: 0, failed: 0, deletedIds: ['deleted'] });
   const onSynced = jest.fn();
   await render(<PendingTripSaves onSynced={onSynced} />);
-  await screen.findByText(/1 trip\(s\) waiting/);
+  await screen.findByText('1 trip waiting to save');
   await fireEvent.press(screen.getByText('Retry pending saves'));
   expect(onSynced).not.toHaveBeenCalled();
   expect(await screen.findByText('Trips deleted on another device were removed from pending saves.')).toBeTruthy();

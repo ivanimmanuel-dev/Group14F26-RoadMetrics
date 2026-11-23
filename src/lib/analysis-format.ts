@@ -28,10 +28,10 @@ type Insufficient = Extract<TripAnalysis, { status: 'insufficient-data' }>;
 export function insufficientDataMessage(analysis: Insufficient): string {
   switch (analysis.reason) {
     case 'invalid-duration':
-      return 'This trip has no valid start and end time, so its length cannot be measured.';
+      return 'This trip is missing a valid start or end time.';
     case 'short-trip':
-      return `This trip is shorter than ${analysis.policy.minimumDurationSeconds} seconds, which is the minimum needed for a score.`;
+      return `This trip was too short to score.\nTrips need at least ${analysis.policy.minimumDurationSeconds} seconds.`;
     case 'low-speed-coverage':
-      return `Fewer than ${Math.round(analysis.policy.minimumSpeedCoverage * 100)}% of this trip has usable speed readings, so a score cannot be given.`;
+      return "There were not enough usable speed readings to score this trip.";
   }
 }

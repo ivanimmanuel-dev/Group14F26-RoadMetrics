@@ -37,6 +37,7 @@ describe('buildTripRoute', () => {
     expect(route.segments).toHaveLength(1);
     expect(route.segments[0]).toHaveLength(3);
     expect(route.points).toHaveLength(3);
+    expect(route.hasGaps).toBe(false);
   });
 
   it('starts a new line after a collection gap', () => {
@@ -44,6 +45,7 @@ describe('buildTripRoute', () => {
 
     expect(route.segments).toHaveLength(2);
     expect(route.segments.map(segment => segment.length)).toEqual([2, 2]);
+    expect(route.hasGaps).toBe(true);
   });
 
   it('does not draw through readings without a valid location', () => {

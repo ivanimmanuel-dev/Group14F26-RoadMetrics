@@ -103,9 +103,6 @@ export default function AuthGate({ children }: { children: ReactNode }) {
     return (
       <View key={userId} style={styles.signedIn}>
         <AnalysisReportSync />
-        <Pressable accessibilityRole="button" onPress={logout} style={styles.signOut}>
-          <Text style={styles.signOutText}>Sign out</Text>
-        </Pressable>
         <DriverProfileActionsProvider value={async next => {
           await selectDriverProfile(next);
           setProfile(next);
@@ -210,9 +207,7 @@ function ProfileSelection({
 
 const styles = StyleSheet.create({
   loading: { flex: 1, backgroundColor: Palette.background },
-  signedIn: { flex: 1, paddingTop: 32, backgroundColor: Palette.background },
-  signOut: { alignSelf: 'flex-end', paddingHorizontal: 16, paddingVertical: 8 },
-  signOutText: { color: Palette.textSecondary, fontSize: 14, fontWeight: '600' },
+  signedIn: { flex: 1, backgroundColor: Palette.background },
   screen: {
     flexGrow: 1,
     justifyContent: 'center',
@@ -236,6 +231,7 @@ const styles = StyleSheet.create({
   note: { fontSize: 14, color: Palette.textSecondary, textAlign: 'center' },
   error: {
     fontSize: 14,
+    textAlign: 'center',
     color: Palette.danger,
     backgroundColor: Palette.dangerSoft,
     borderRadius: Radius.control,

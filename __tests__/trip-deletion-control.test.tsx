@@ -14,7 +14,6 @@ jest.mock('expo-router', () => ({ router: { replace: jest.fn() },
 }));
 jest.mock('@/components/screen-safe-area', () => ({ ScreenSafeArea: require('react-native').View }));
 jest.mock('@/components/trips/route-map', () => () => null);
-jest.mock('@/components/trips/trip-analysis-status', () => ({ TripAnalysisStatus: () => null }));
 const profile = { id: 'driver', account_id: 'owner', display_name: 'Test Driver' };
 const trip: Trip = { id: 'trip', driverProfileId: 'driver', status: 'saved', source: 'gps', samples: [],
   startedAt: '2026-11-19T12:00:00Z', endedAt: '2026-11-19T12:01:00Z' };
@@ -26,10 +25,10 @@ beforeEach(() => { jest.resetAllMocks(); jest.mocked(cloudTrips.deleteTrip).mock
 afterEach(async () => { await cleanup(); });
 jest.setTimeout(120_000);
 
-test('confirmation identifies date and driver; cancellation never calls the deletion service', async () => {
+test('confirmation explains permanent deletion and cancellation never calls the service', async () => {
   await render(ui()); await fireEvent.press(screen.getByText('Delete trip'));
-  expect(screen.getByText('Driver: Test Driver')).toBeTruthy();
-  expect(screen.getByText(/November 19, 2026 at/)).toBeTruthy();
+  expect(screen.getByText('Delete this trip?')).toBeTruthy();
+  expect(screen.getByText(/This permanently removes this trip/)).toBeTruthy();
   await fireEvent.press(screen.getByText('Cancel'));
   expect(cloudTrips.deleteTrip).not.toHaveBeenCalled(); expect(deleted).not.toHaveBeenCalled();
   expect(screen.getByText('Delete trip')).toBeTruthy();
@@ -66,7 +65,7 @@ test('confirmed deletion clears the actual trip detail and returns to history', 
   await fireEvent.press(await screen.findByText('Delete trip'));
   await fireEvent.press(screen.getByText('Confirm deletion'));
   expect(router.replace).toHaveBeenCalledWith('/trips');
-  expect(screen.queryByText('0 readings recorded')).toBeNull();
+  expect(screen.queryByText('View driving analysis')).toBeNull();
   expect(screen.getByText('Trip not available')).toBeTruthy();
 });
 
@@ -75,6 +74,29 @@ test('a stale direct detail link shows unavailable without a delete action', asy
   await render(<DriverProfileProvider value={profile}><SavedTripScreen /></DriverProfileProvider>);
   expect(await screen.findByText('Trip not available')).toBeTruthy();
   expect(screen.queryByText('Delete trip')).toBeNull();
-  expect(screen.queryByText('0 readings recorded')).toBeNull();
+  expect(screen.queryByText('View driving analysis')).toBeNull();
   expect(cloudTrips.deleteTrip).not.toHaveBeenCalled();
+});
+
+test.each([
+  { offsets: [0, 1, 2], paused: false, notice: null },
+  { offsets: [0, 1, 30, 31], paused: false, notice: 'Some sections of this route are missing.' },
+  { offsets: [0, 1, 30, 31], paused: true, notice: 'Location tracking paused during this trip' },
+  { offsets: [], paused: true, notice: null },
+])('shows the relevant notice for a saved route ($offsets, interrupted: $paused)', async ({ offsets, paused, notice }) => {
+  const at = (second: number) => new Date(Date.parse(trip.startedAt!) + second * 1000).toISOString();
+  jest.mocked(cloudTrips.getTrip).mockResolvedValue({
+    ...trip,
+    interruptions: paused ? [{ startedAt: at(2), endedAt: at(29), reason: 'Paused' }] : [],
+    samples: offsets.map((second, sequence) => ({
+      sequence, observedAt: at(second), latitude: 43.65 + sequence / 10000,
+      longitude: -79.38, speed: 25, speedUnit: 'km/h', source: 'gps', qualityFlags: [],
+    })),
+  });
+
+  await render(<DriverProfileProvider value={profile}><SavedTripScreen /></DriverProfileProvider>);
+  await screen.findByText('Trip timeline');
+  const notices = screen.queryAllByText(/Some sections of this route are missing|Location tracking paused/);
+  expect(notices).toHaveLength(notice ? 1 : 0);
+  if (notice) expect(screen.getByText(notice)).toBeTruthy();
 });

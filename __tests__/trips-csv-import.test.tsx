@@ -1,5 +1,6 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import TripsScreen from '../src/app/trips/index';
+import { DefaultTheme, ThemeProvider } from 'expo-router/react-navigation';
 import { DriverProfileProvider } from '@/components/driver-profile-context';
 import { cloudTrips } from '@/storage/cloud-trips';
 import { router } from 'expo-router';
@@ -7,7 +8,6 @@ import { createCsvTestTrip } from '@/fixtures/csv-test-trip';
 
 jest.mock('expo-router', () => ({ Link: require('react-native').Text, router: { push: jest.fn() },
   useFocusEffect: (callback: () => void) => { const React = jest.requireActual('react'); React.useEffect(callback, [callback]); } }));
-jest.mock('expo-image', () => ({ Image: () => null }));
 jest.mock('@/components/screen-safe-area', () => ({ ScreenSafeArea: ({ children }: { children: React.ReactNode }) => children }));
 jest.mock('@/components/pending-trip-saves', () => ({ __esModule: true, default: () => null }));
 // The default profile deliberately differs from the selected profile.
@@ -24,11 +24,15 @@ afterEach(async () => { await cleanup(); });
 test('the real Trips screen saves, refreshes and opens history for the selected driver, not the default', async () => {
   const imported = createCsvTestTrip({ id: 'saved-fixture', driverProfileId: selected.id });
   list.mockResolvedValueOnce([]).mockResolvedValueOnce([imported]);
-  await render(<DriverProfileProvider value={selected}><TripsScreen /></DriverProfileProvider>);
+  await render(<ThemeProvider value={DefaultTheme}><DriverProfileProvider value={selected}><TripsScreen /></DriverProfileProvider></ThemeProvider>);
   await waitFor(() => expect(list).toHaveBeenCalledWith(selected.id));
+  await fireEvent.press(screen.getByRole('tab', { name: 'Recorded' }));
   await fireEvent.press(screen.getByText('Load CSV test trip'));
   expect(await screen.findByText(/Imported test trip saved/)).toBeTruthy();
-  await screen.findByText('Imported test data');
+  expect(screen.getByRole('tab', { name: 'Recorded', selected: true })).toBeTruthy();
+  await fireEvent.press(screen.getByRole('tab', { name: 'Imported' }));
+  expect(await screen.findAllByText('Imported')).toHaveLength(2);
+  expect(screen.getByRole('tab', { name: 'Imported', selected: true })).toBeTruthy();
   expect(save).toHaveBeenCalledWith(expect.objectContaining({ driverProfileId: selected.id }), selected.account_id);
   expect(list.mock.calls.map(args => args[0])).toEqual([selected.id, selected.id]);
   await fireEvent.press(screen.getByText('Example trip'));
@@ -37,7 +41,7 @@ test('the real Trips screen saves, refreshes and opens history for the selected 
 
 test('a refresh failure reaches the importer while preserving successful-save status', async () => {
   list.mockResolvedValueOnce([]).mockRejectedValueOnce(Error('history offline'));
-  await render(<DriverProfileProvider value={selected}><TripsScreen /></DriverProfileProvider>);
+  await render(<ThemeProvider value={DefaultTheme}><DriverProfileProvider value={selected}><TripsScreen /></DriverProfileProvider></ThemeProvider>);
   await waitFor(() => expect(list).toHaveBeenCalledTimes(1));
   await fireEvent.press(screen.getByText('Load CSV test trip'));
   expect(await screen.findByText('Imported test trip saved. Pull to refresh your history.')).toBeTruthy();
@@ -46,7 +50,7 @@ test('a refresh failure reaches the importer while preserving successful-save st
   expect(screen.queryByText(/CSV test trip could not be saved/)).toBeNull();
 });
 
-test('history shows a saved score, insufficient data, and missing analysis separately', async () => {
+test('history shows score values without extra analysis badges', async () => {
   const savedTrip = createCsvTestTrip({ id: 'scored', driverProfileId: selected.id });
   list.mockResolvedValue([
     { ...savedTrip, analysis: { status: 'complete', score: 0 } },
@@ -54,11 +58,12 @@ test('history shows a saved score, insufficient data, and missing analysis separ
     { ...savedTrip, id: 'missing', analysis: null },
   ]);
 
-  await render(<DriverProfileProvider value={selected}><TripsScreen /></DriverProfileProvider>);
+  await render(<ThemeProvider value={DefaultTheme}><DriverProfileProvider value={selected}><TripsScreen /></DriverProfileProvider></ThemeProvider>);
 
-  expect(await screen.findByText('Analysis complete')).toBeTruthy();
-  expect(screen.getByText('0')).toBeTruthy();
-  expect(screen.getByText('Insufficient data for a score')).toBeTruthy();
-  expect(screen.getByText('No saved analysis')).toBeTruthy();
+  expect(await screen.findByText('0')).toBeTruthy();
+  expect(screen.queryByText('Analysis complete')).toBeNull();
+  expect(screen.queryByText('Insufficient data')).toBeNull();
+  expect(screen.queryByText('No saved analysis')).toBeNull();
   expect(screen.getAllByText('--')).toHaveLength(2);
+  expect(screen.getAllByText('Score')).toHaveLength(3);
 });

@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
-import { Button, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { panelStyles as ui } from '@/components/panel-styles';
+import { Palette, Radius } from '@/constants/palette';
 import {
   listPendingTrips, retryPendingTrips, subscribePending,
 } from '@/storage/cloud-trips';
@@ -37,21 +39,36 @@ export default function PendingTripSaves({ onSynced }: { onSynced?: (tripIds: re
       setTrips(remaining);
       if (savedIds.length) await onSynced?.(savedIds);
       setMessage(result.failed
-        ? `${result.failed} trip(s) still pending. Check your connection and retry.`
+        ? 'Check your connection and retry.'
         : result.deletedIds?.length
           ? 'Trips deleted on another device were removed from pending saves.'
           : 'Pending trips saved.');
     } catch (error) { setMessage(errorText(error)); }
     finally { setBusy(false); }
   }
-  if (!trips.length && !message) return null;
+  const count = trips.length;
+  if (!count && !message) return null;
   return (
-    <View style={{ padding: 16, gap: 10, backgroundColor: '#fff4d6', borderRadius: 12 }}>
-      {!!trips.length && <Text style={{ color: '#503800' }}>
-        {trips.length} trip(s) waiting to save. Your drafts are stored on this device.
-      </Text>}
-      {!!message && <Text accessibilityRole="alert" style={{ color: '#503800' }}>{message}</Text>}
-      {!!trips.length && <Button title={busy ? 'Retrying...' : 'Retry pending saves'} disabled={busy} onPress={retry} />}
+    <View style={styles.card}>
+      {count > 0 && <Text style={styles.heading}>{count} {count === 1 ? 'trip' : 'trips'} waiting to save</Text>}
+      {!!message && <Text accessibilityRole="alert" style={styles.message}>{message}</Text>}
+      {count > 0 && (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityState={{ busy }}
+          disabled={busy}
+          onPress={retry}
+          style={({ pressed }) => [ui.primary, busy && ui.disabled, pressed && styles.pressed]}>
+          <Text style={ui.primaryText}>{busy ? 'Retrying…' : 'Retry pending saves'}</Text>
+        </Pressable>
+      )}
     </View>
   );
 }
+
+const styles = StyleSheet.create({
+  card: { padding: 16, gap: 12, backgroundColor: Palette.amberSoft, borderRadius: Radius.card },
+  heading: { color: Palette.amber, fontSize: 15, fontWeight: '700', textAlign: 'center' },
+  message: { color: Palette.amber, fontSize: 14, lineHeight: 20, textAlign: 'center' },
+  pressed: { opacity: 0.85 },
+});

@@ -7,6 +7,7 @@ import { type ProgressDates } from '@/lib/driving-progress';
 
 jest.mock('expo-router', () => ({ Link: require('react-native').Text,
   useFocusEffect: (effect: () => void) => require('react').useEffect(effect, [effect]) }));
+jest.mock('@/components/trips/fade-pressable', () => ({ FadePressable: require('react-native').Pressable }));
 jest.mock('@/components/screen-safe-area', () => ({ ScreenSafeArea: require('react-native').View }));
 jest.mock('@/storage/cloud-staff-activity', () => ({ loadStaffActivity: jest.fn(), checkStaffAccess: jest.fn(),
   StaffAccessDeniedError: class StaffAccessDeniedError extends Error {},
@@ -24,52 +25,54 @@ afterEach(async () => { await cleanup(); });
 
 test('shows operational aggregates, unavailable failure reporting, and applies dates from Done', async () => {
   await render(ui());
-  expect(await screen.findByText('Saved trips: 4')).toBeTruthy();
-  expect(screen.getByText('Completed analyses: 1')).toBeTruthy();
-  expect(screen.getByText('Insufficient analyses: 1')).toBeTruthy();
-  expect(screen.getByText('Reported failed trips: 1')).toBeTruthy();
-  expect(screen.getByText('Failure reporting is incomplete. An overall failure count is unavailable.')).toBeTruthy();
+  expect(await screen.findByLabelText('Trips saved: 4')).toBeTruthy();
+  expect(screen.getByLabelText('Analyses completed: 1')).toBeTruthy();
+  expect(screen.getByLabelText('Insufficient data: 1')).toBeTruthy();
+  expect(screen.getByLabelText('Failed reports: 1')).toBeTruthy();
+  expect(screen.getByText('Statuses may update when devices reconnect.')).toBeTruthy();
   expect(screen.queryByText('Private name')).toBeNull();
+  await fireEvent.press(screen.getByText('Custom'));
   await fireEvent.changeText(screen.getByLabelText('Activity start date'), '2026-11-01');
   await fireEvent.changeText(screen.getByLabelText('Activity end date'), '2026-11-19');
   await fireEvent(screen.getByLabelText('Activity end date'), 'submitEditing', { nativeEvent: { text: '2026-11-19' } });
-  expect(await screen.findByText('2026-11-01 to 2026-11-19 (America/Toronto)')).toBeTruthy();
+  expect(screen.queryByLabelText('Activity start date')).toBeNull();
   expect(load).toHaveBeenLastCalledWith('owner', { startDate: '2026-11-01', endDate: '2026-11-19' });
 });
 test('invalid periods do not request new totals', async () => {
-  await render(ui()); await screen.findByText('Saved trips: 4');
+  await render(ui()); await screen.findByLabelText('Trips saved: 4');
+  await fireEvent.press(screen.getByText('Custom'));
   await fireEvent.changeText(screen.getByLabelText('Activity start date'), '2026-02-30');
-  await fireEvent.press(screen.getByText('Show activity'));
+  await fireEvent.press(screen.getByText('Apply dates'));
   expect(screen.getByText('Use valid dates in YYYY-MM-DD format.')).toBeTruthy(); expect(load).toHaveBeenCalledTimes(1);
 });
 test('failed load is not empty activity; retry and refresh use current results', async () => {
   load.mockRejectedValueOnce(Error('Offline'));
   await render(ui());
-  expect(await screen.findByText('Activity is unavailable. Check your connection and try again.')).toBeTruthy();
+  expect(await screen.findByText('Check your connection and retry.')).toBeTruthy();
   expect(screen.queryByText('No saved activity in this period.')).toBeNull();
-  await fireEvent.press(screen.getByText('Retry activity')); await screen.findByText('Saved trips: 4');
+  await fireEvent.press(screen.getByText('Retry activity')); await screen.findByLabelText('Trips saved: 4');
   load.mockImplementation(async (_, dates) => ({ ...known(dates), trips: 0, recordedTrips: 0, importedTrips: 0, exampleTrips: 0,
     completeAnalyses: 0, insufficientAnalyses: 0, missingAnalyses: 0, reportedPendingTrips: 0, reportedFailedTrips: 0,
     unreportedTrips: 0, allTripsHaveReports: true, failedTrips: 0 }));
   await fireEvent.press(screen.getByText('Refresh activity'));
   expect(await screen.findByText('No saved activity in this period.')).toBeTruthy();
-  expect(screen.queryByText('Saved trips: 4')).toBeNull();
+  expect(screen.queryByLabelText('Trips saved: 4')).toBeNull();
 });
 test('revocation clears existing totals and denies a direct screen load', async () => {
-  await render(ui()); await screen.findByText('Saved trips: 4');
+  await render(ui()); await screen.findByLabelText('Trips saved: 4');
   load.mockRejectedValue(new StaffAccessDeniedError());
   await fireEvent.press(screen.getByText('Refresh activity'));
-  expect(await screen.findByText('Staff access is required to view activity.')).toBeTruthy();
-  expect(screen.queryByText('Saved trips: 4')).toBeNull();
+  expect(await screen.findByText('Staff access required')).toBeTruthy();
+  expect(screen.queryByLabelText('Trips saved: 4')).toBeNull();
 });
 test('a late result from another account is ignored', async () => {
   let finish!: (value: StaffActivity) => void;
   load.mockReturnValueOnce(new Promise(resolve => { finish = resolve; })).mockRejectedValue(new StaffAccessDeniedError());
   const view = await render(ui()); const dates = load.mock.calls[0][1];
   await view.rerender(ui('other'));
-  await screen.findByText('Staff access is required to view activity.');
+  await screen.findByText('Staff access required');
   await act(async () => { finish(known(dates)); });
-  expect(screen.queryByText('Saved trips: 4')).toBeNull();
+  expect(screen.queryByLabelText('Trips saved: 4')).toBeNull();
 });
 test('entry is hidden for ordinary accounts, errors and late prior-account access', async () => {
   let finish!: (value: boolean) => void;
@@ -80,4 +83,24 @@ test('entry is hidden for ordinary accounts, errors and late prior-account acces
   await cleanup(); access.mockResolvedValue(true);
   await render(<DriverProfileProvider value={profile}><StaffActivityEntry /></DriverProfileProvider>);
   expect(await screen.findByText('Staff activity')).toBeTruthy();
+});
+
+
+test('presets request inclusive seven- and thirty-day periods and custom fields stay hidden', async () => {
+  await render(ui()); await screen.findByLabelText('Trips saved: 4');
+  const seven = load.mock.calls[0][1];
+  expect((Date.parse(seven.endDate) - Date.parse(seven.startDate)) / 86400000).toBe(6);
+  expect(screen.queryByLabelText('Activity start date')).toBeNull();
+  await fireEvent.press(screen.getByText('Last 30 days'));
+  await screen.findByLabelText('Trips saved: 4');
+  const thirty = load.mock.calls[load.mock.calls.length - 1][1];
+  expect((Date.parse(thirty.endDate) - Date.parse(thirty.startDate)) / 86400000).toBe(29);
+  expect(thirty.endDate).toBe(seven.endDate);
+});
+
+test('opening Custom does not request totals until dates are applied', async () => {
+  await render(ui()); await screen.findByLabelText('Trips saved: 4');
+  await fireEvent.press(screen.getByText('Custom'));
+  expect(screen.getByLabelText('Activity start date')).toBeTruthy();
+  expect(load).toHaveBeenCalledTimes(1);
 });
