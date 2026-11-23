@@ -19,9 +19,9 @@ npx eas-cli@latest login
 npx eas-cli@latest build --platform android --profile preview
 ```
 
-Before building, link the project to your Expo account and configure the build's Supabase environment values. Local `.env.local` files are not uploaded by default.
+Before building, link the project to your Expo account and configure the build environment values. Local `.env.local` files are not uploaded by default.
 
-Standalone Google Maps requires a Maps SDK for Android API key configured for `com.ivanimmanuel.roadmetrics` and the build's signing certificate. Configure the `react-native-maps` plugin before building and verify the route map in the installed APK. Expo Go supplies its own Maps configuration; its working map does not verify the APK setup.
+Standalone Google Maps requires a Maps SDK for Android API key configured for `com.ivanimmanuel.roadmetrics` and the build's signing certificate. `app.config.js` reads `GOOGLE_MAPS_API_KEY` into the Maps plugin. Set that value in the Expo **preview** environment alongside `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY`. Restrict the key to **Maps SDK for Android**, the package name above, and the signing certificate used by the APK. Verify the route map in the installed APK. Expo Go supplies its own Maps configuration; its working map does not verify the APK setup.
 
 ## Staff access
 
