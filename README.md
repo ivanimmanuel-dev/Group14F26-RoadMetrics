@@ -25,13 +25,17 @@ EXPO_PUBLIC_SUPABASE_URL=https://your-project.supabase.co
 EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY=your-publishable-key
 ```
 
-For a new Supabase project, apply the SQL files in `supabase/migrations` in filename order. Run `npm start`, open the project in Expo Go on the same Wi-Fi network, and sign in with a confirmed account. For staff testing, follow the [staff account setup](docs/staff-activity-totals.md).
+For a new Supabase project, apply the SQL files in `supabase/migrations` in filename order. Run `npm start`, open the project in Expo Go on the same Wi-Fi network, and sign in with a confirmed account. See [setup and deployment](docs/setup.md) for staff access and installable Android builds.
 
 To explore the app without driving, open **Trips → Load CSV test trip** while running locally with Expo. The sample appears as **Imported test data**.
 
-## Development
+Read the [user guide](docs/user-guide.md) for recording, recovery, profiles and sharing, or see [how scoring works](docs/scoring.md).
+
+## Built with
 
 RoadMetrics uses React Native, Expo SDK 58, Expo Router, and TypeScript. Supabase handles sign-in and cloud storage, and AsyncStorage keeps recording checkpoints and pending saves on the device.
+
+### Checks
 
 ```bash
 node --experimental-strip-types --test "tests/*.test.mjs"

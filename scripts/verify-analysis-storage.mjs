@@ -9,7 +9,7 @@ const required = ['EXPO_PUBLIC_SUPABASE_URL', 'EXPO_PUBLIC_SUPABASE_PUBLISHABLE_
   'ROADMETRICS_TEST_EMAIL_A', 'ROADMETRICS_TEST_PASSWORD_A', 'ROADMETRICS_TEST_EMAIL_B', 'ROADMETRICS_TEST_PASSWORD_B'];
 const missing = required.filter(key => !process.env[key]);
 if (missing.length) {
-  console.error(`Missing environment variables: ${missing.join(', ')}. See docs/analysis-storage-verification.md.`);
+  console.error(`Missing environment variables: ${missing.join(', ')}. See docs/setup.md#verification.`);
   process.exit(1);
 }
 if (process.env.ROADMETRICS_VERIFY_WRITES !== 'allow-test-records') {

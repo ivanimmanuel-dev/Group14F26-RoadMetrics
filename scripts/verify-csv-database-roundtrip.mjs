@@ -8,7 +8,7 @@ import { validateTripQuality } from '../src/lib/trip-quality.ts';
 const required = ['EXPO_PUBLIC_SUPABASE_URL', 'EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY', 'ROADMETRICS_TEST_EMAIL_A', 'ROADMETRICS_TEST_PASSWORD_A'];
 const missing = required.filter(name => !process.env[name]);
 if (missing.length || process.env.ROADMETRICS_VERIFY_WRITES !== 'allow-test-records') {
-  console.error('Configure the private verification environment and ROADMETRICS_VERIFY_WRITES=allow-test-records. See docs/csv-database-roundtrip.md.');
+  console.error('Configure the private verification environment and ROADMETRICS_VERIFY_WRITES=allow-test-records. See docs/setup.md#verification.');
   process.exit(1);
 }
 const url = process.env.EXPO_PUBLIC_SUPABASE_URL, key = process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
