@@ -248,8 +248,7 @@ export function createBackgroundRecorder(deps: {
             distanceInterval: 0,
             foregroundService: {
               notificationTitle: 'RoadMetrics is recording',
-              notificationBody:
-                'Your trip continues while your phone is locked. Open RoadMetrics to end it.',
+              notificationBody: 'Open RoadMetrics to view or end your trip.',
               notificationColor: '#0F766E',
               killServiceOnDestroy: true,
             },
