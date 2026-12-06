@@ -219,7 +219,7 @@ export function createBackgroundRecorder(deps: {
         await verify();
         if (disposed) return null;
         if (!(await TaskManager.isAvailableAsync()))
-          throw new Error('Background recording needs an installed RoadMetrics build.');
+          throw new Error('Couldn’t start recording. Please try again.');
         const at = new Date().toISOString();
         const trip: Trip = previous
           ? {
