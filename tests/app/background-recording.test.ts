@@ -1,6 +1,8 @@
 const mockDisk = new Map<string, string>();
 let mockStarted = false;
 let mockOwner = 'owner';
+let mockWriteFailures = 0;
+let mockReadFailures = 0;
 const mockNotificationPermission = jest.fn(async () => 'granted');
 let mockTask: (body: unknown) => Promise<void>;
 const mockStart = jest.fn(async () => {
@@ -38,8 +40,12 @@ jest.mock('expo-task-manager', () => ({
 jest.mock('@react-native-async-storage/async-storage', () => ({
   __esModule: true,
   default: {
-    getItem: async (k: string) => mockDisk.get(k) ?? null,
+    getItem: async (k: string) => {
+      if (mockReadFailures > 0) { mockReadFailures--; throw new Error('disk unavailable'); }
+      return mockDisk.get(k) ?? null;
+    },
     setItem: async (k: string, v: string) => {
+      if (mockWriteFailures > 0) { mockWriteFailures--; throw new Error('disk full'); }
       mockDisk.set(k, v);
     },
     removeItem: async (k: string) => {
@@ -85,6 +91,8 @@ beforeEach(() => {
   jest.clearAllMocks();
   mockDisk.clear();
   mockStarted = false;
+  mockWriteFailures = 0;
+  mockReadFailures = 0;
   mockOwner = 'owner';
   mockPermission.mockResolvedValue({ granted: true });
   mockNotificationPermission.mockResolvedValue('granted');
@@ -236,4 +244,88 @@ test('leaving before a permission response never starts a service', async () => 
   await starting;
   expect(mockStart).not.toHaveBeenCalled();
   expect(require('../../src/lib/trip-recorder').isProfileRecording('owner', 'driver')).toBe(false);
+});
+
+
+test('End waits for an in-flight recovery check instead of losing the tap', async () => {
+  const { recorder, save } = controller();
+  await recorder.initialize();
+  await recorder.start();
+  await deliver();
+  const recovery = recorder.initialize();
+  const ending = recorder.end();
+  await Promise.all([recovery, ending]);
+  expect(recorder.getSnapshot().phase).toBe('saved');
+  expect(save).toHaveBeenCalledTimes(1);
+  expect(mockStarted).toBe(false);
+});
+
+test('failed end checkpoint stops GPS and retains readings for a subsequent End', async () => {
+  const { recorder, save } = controller();
+  await recorder.initialize();
+  await recorder.start();
+  await deliver();
+  mockWriteFailures = 1;
+  await recorder.end();
+  expect(mockStarted).toBe(false);
+  expect(save).not.toHaveBeenCalled();
+  expect(recorder.getSnapshot().phase).toBe('interrupted');
+  expect(recorder.getSnapshot().trip?.samples).toHaveLength(1);
+  await recorder.end();
+  expect(save).toHaveBeenCalledTimes(1);
+  expect(recorder.getSnapshot().phase).toBe('saved');
+});
+
+test('a failed pause checkpoint still shuts down the service and blocks sign-out', async () => {
+  const { recorder } = controller();
+  await recorder.initialize();
+  await recorder.start();
+  await deliver();
+  mockWriteFailures = 1;
+  await expect(load().stopBackgroundRecording()).rejects.toThrow('disk full');
+  expect(mockStarted).toBe(false);
+  expect(JSON.parse(mockDisk.get('roadmetrics:active:v1:owner:driver')!).samples).toHaveLength(1);
+});
+
+test('sign-out during a permission prompt cancels a pending recording start', async () => {
+  let grant!: (v: { granted: boolean }) => void;
+  mockPermission.mockReturnValueOnce(new Promise((resolve) => { grant = resolve; }));
+  const { recorder } = controller();
+  await recorder.initialize();
+  const starting = recorder.start();
+  await tick();
+  await load().stopBackgroundRecording();
+  grant({ granted: true });
+  await starting;
+  expect(mockStart).not.toHaveBeenCalled();
+});
+
+test('a disposed recovery check cannot stop a new screen recording', async () => {
+  let resolveProfile!: (v: { id: string; account_id: string; display_name: string }) => void;
+  const old = load().createBackgroundRecorder({
+    profile: () => new Promise((resolve) => { resolveProfile = resolve; }),
+    save: async () => undefined,
+  });
+  const recovering = old.initialize();
+  old.dispose();
+  const next = controller().recorder;
+  await next.initialize();
+  await next.start();
+  resolveProfile({ id: 'driver', account_id: 'owner', display_name: 'Driver' });
+  await recovering;
+  expect(mockStarted).toBe(true);
+  expect(next.getSnapshot().phase).toBe('recording');
+  await next.end();
+});
+
+
+test('an unreadable recording identity still stops GPS without deleting the checkpoint', async () => {
+  const { recorder } = controller();
+  await recorder.initialize();
+  await recorder.start();
+  await deliver();
+  mockReadFailures = 1;
+  await expect(load().stopBackgroundRecording()).rejects.toThrow('disk unavailable');
+  expect(mockStarted).toBe(false);
+  expect(JSON.parse(mockDisk.get('roadmetrics:active:v1:owner:driver')!).samples).toHaveLength(1);
 });

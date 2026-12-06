@@ -1,4 +1,5 @@
 import 'react-native-url-polyfill/auto';
+import { fetchWithTimeout } from './network';
 import { invalidateReadCache } from '@/lib/read-cache';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createClient, processLock } from '@supabase/supabase-js';
@@ -12,6 +13,7 @@ if (!url || !key) {
 }
 
 export const supabase = createClient(url, key, {
+  global: { fetch: fetchWithTimeout },
   auth: {
     ...(Platform.OS !== 'web' ? { storage: AsyncStorage } : {}),
     autoRefreshToken: true,

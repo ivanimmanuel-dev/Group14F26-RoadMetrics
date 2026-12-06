@@ -144,8 +144,8 @@ export function createBackgroundTripStore(storage: Storage, now = Date.now) {
             m.endedAt === null ? { ...m, endedAt } : m,
           ),
         };
-        if (same(active, owner)) await storage.removeItem(pointerKey);
         await persist(owner, completed);
+        if (same(active, owner)) await storage.removeItem(pointerKey);
         return completed;
       });
     },
