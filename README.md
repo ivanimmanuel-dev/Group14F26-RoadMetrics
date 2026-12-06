@@ -29,7 +29,7 @@ You can delete saved trips from their details screen.
 
 ## Try RoadMetrics
 
-Select a driver profile on **Home**, tap **Start Trip**, and keep the app open while recording. Tap **End Trip** when you finish, then open the saved trip in **Trips** to review it.
+Select a driver profile on **Home** and tap **Start Trip**. Installed Android builds can keep recording while you switch apps or lock your phone; in Expo Go, keep Home open. Tap **End Trip** when you finish, then open the saved trip in **Trips** to review it.
 
 To explore without recording a drive, use **Trips → Load CSV test trip** in the local development version. The sample is labelled **Imported test data**.
 

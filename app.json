@@ -34,11 +34,25 @@
         }
       ],
       "expo-status-bar",
-      "expo-web-browser"
+      "expo-web-browser",
+      [
+        "expo-location",
+        {
+          "isAndroidBackgroundLocationEnabled": false,
+          "isAndroidForegroundServiceEnabled": true,
+          "androidForegroundServiceIcon": "./assets/images/recording-notification.png"
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
+    },
+    "owner": "ivanimmanuel",
+    "extra": {
+      "eas": {
+        "projectId": "8f846600-d3b9-4d4e-bb29-fabecca80614"
+      }
     }
   }
 }

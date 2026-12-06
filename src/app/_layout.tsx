@@ -1,3 +1,4 @@
+import '@/lib/background-recording';
 import AuthGate from '@/components/auth-gate';
 import { DarkTheme, DefaultTheme, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';

@@ -1,3 +1,4 @@
+import { stopActiveRecording } from './recording-lifecycle';
 import { invalidateReadCache } from './read-cache';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { supabase } from './supabase';
@@ -137,6 +138,7 @@ export async function signUp(email: string, password: string) {
   return { needsEmailConfirmation: false };
 }
 export async function signOut() {
+  await stopActiveRecording();
   invalidateReadCache();
   const { error } = await supabase.auth.signOut();
   if (error) throw error;
