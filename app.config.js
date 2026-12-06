@@ -32,6 +32,7 @@ module.exports = ({ config }) => {
     plugins: [
       ...(config.plugins ?? []),
       ['react-native-maps', { androidGoogleMapsApiKey: mapsKey }],
+      './plugins/with-android-release',
     ],
   };
 };
