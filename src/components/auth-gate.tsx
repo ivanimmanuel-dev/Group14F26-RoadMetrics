@@ -44,8 +44,7 @@ export default function AuthGate({ children }: { children: ReactNode }) {
         const nextUserId = session?.user.id ?? null;
         if (recordingAccount.current !== undefined && recordingAccount.current !== nextUserId) {
           void stopActiveRecording().catch(() => {
-            if (active)
-              setMessage('Recording stopped. Reopen Home to review the saved checkpoint.');
+            console.warn('Could not stop recording after the account changed.');
           });
         }
         recordingAccount.current = nextUserId;

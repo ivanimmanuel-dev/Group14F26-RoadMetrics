@@ -276,7 +276,11 @@ export default function HomeScreen() {
                 <Text
                   accessibilityRole="alert"
                   style={
-                    phase === 'save-failed' ? [styles.subtitle, styles.centeredNotice] : undefined
+                    phase === 'save-failed' ||
+                    notice === 'Allow notifications in Android settings.' ||
+                    notice === 'Couldn\u2019t start recording. Please try again.'
+                      ? [styles.subtitle, styles.centeredNotice]
+                      : undefined
                   }
                 >
                   {notice}

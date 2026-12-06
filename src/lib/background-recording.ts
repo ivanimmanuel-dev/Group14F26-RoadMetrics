@@ -212,9 +212,7 @@ export function createBackgroundRecorder(deps: {
             !(await PermissionsAndroid.check(permission)) &&
             (await PermissionsAndroid.request(permission)) !== PermissionsAndroid.RESULTS.GRANTED
           )
-            throw new Error(
-              'Allow notifications in Android settings so trip recording stays visible.',
-            );
+            throw new Error('Allow notifications in Android settings.');
         }
         await verify();
         if (disposed) return null;
