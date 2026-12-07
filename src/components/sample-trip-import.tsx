@@ -63,7 +63,7 @@ function Importer({ profile, onImported }: Props & { profile: DriverProfile }) {
       try {
         await onImported?.(trip);
       } catch {
-        if (alive.current) setMessage('Sample trip saved. Pull to refresh your history.');
+        if (alive.current) setMessage('Sample trip saved.\nPull to refresh your history.');
       }
     } catch (error) {
       if (alive.current)
@@ -81,7 +81,7 @@ function Importer({ profile, onImported }: Props & { profile: DriverProfile }) {
         Try a sample trip
       </Text>
       <Text style={styles.body}>
-        Explore a sample route and driving score without recording a trip. It will appear under Imported.
+        Explore a sample route and score without recording a trip. It will appear under Imported.
       </Text>
       <Pressable
         accessibilityRole="button"
@@ -94,7 +94,10 @@ function Importer({ profile, onImported }: Props & { profile: DriverProfile }) {
         <Text style={styles.buttonText}>{busy ? 'Loading...' : 'Load sample trip'}</Text>
       </Pressable>
       {!!message && (
-        <Text accessibilityRole="alert" style={styles.body}>
+        <Text
+          accessibilityRole="alert"
+          style={[styles.body, message.startsWith('Sample trip saved.') && styles.centeredNotice]}
+        >
           {message}
         </Text>
       )}
@@ -105,6 +108,7 @@ const styles = StyleSheet.create({
   card: { padding: 16, gap: 10, backgroundColor: Palette.surface, borderRadius: Radius.card },
   heading: { fontSize: 17, fontWeight: '600', color: Palette.text },
   body: { fontSize: 14, lineHeight: 20, color: Palette.textSecondary },
+  centeredNotice: { textAlign: 'center' },
   button: {
     minHeight: MinTouchTarget,
     backgroundColor: Palette.navy,
