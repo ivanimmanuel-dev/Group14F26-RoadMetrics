@@ -38,7 +38,7 @@ Open a trip you own, choose **Delete trip**, and confirm. This permanently remov
 
 ## Try an example
 
-When running locally in Expo, open **Trips > Load CSV test trip**. This loads a bundled synthetic example with fictional coordinates, labelled as imported test data. It contains 622 readings over 11 minutes 2 seconds, reaches 83.7 km/h and produces a score of 96. Loading it again reuses the saved example; deleting it allows a fresh copy to be loaded.
+Open **Trips > Load sample trip** to try a simulated trip with fictional coordinates. It appears under **Imported** as an **Example trip**. It contains 622 readings over 11 minutes 2 seconds, reaches 83.7 km/h and produces a score of 96. Loading it again reuses the saved example; deleting it allows a fresh copy to be loaded.
 
 ## Staff activity
 

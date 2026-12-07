@@ -63,8 +63,8 @@ test('the real Trips screen saves, refreshes and opens history for the selected 
   );
   await waitFor(() => expect(list).toHaveBeenCalledWith(selected.id));
   await fireEvent.press(screen.getByRole('tab', { name: 'Recorded' }));
-  await fireEvent.press(screen.getByText('Load CSV test trip'));
-  expect(await screen.findByText(/Imported test trip saved/)).toBeTruthy();
+  await fireEvent.press(screen.getByText('Load sample trip'));
+  expect(await screen.findByText(/Sample trip saved/)).toBeTruthy();
   expect(screen.getByRole('tab', { name: 'Recorded', selected: true })).toBeTruthy();
   await fireEvent.press(screen.getByRole('tab', { name: 'Imported' }));
   expect(await screen.findAllByText('Imported')).toHaveLength(2);
@@ -91,9 +91,9 @@ test('a refresh failure reaches the importer while preserving successful-save st
     </ThemeProvider>,
   );
   await waitFor(() => expect(list).toHaveBeenCalledTimes(1));
-  await fireEvent.press(screen.getByText('Load CSV test trip'));
+  await fireEvent.press(screen.getByText('Load sample trip'));
   expect(
-    await screen.findByText('Imported test trip saved. Pull to refresh your history.'),
+    await screen.findByText('Sample trip saved. Pull to refresh your history.'),
   ).toBeTruthy();
   expect(screen.getByText('Trips could not be loaded')).toBeTruthy();
   expect(save).toHaveBeenCalledTimes(1);

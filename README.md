@@ -31,7 +31,7 @@ You can delete saved trips from their details screen.
 
 Select a driver profile on **Home** and tap **Start Trip**. Installed Android builds can keep recording while you switch apps or lock your phone; in Expo Go, keep Home open. Tap **End Trip** when you finish, then open the saved trip in **Trips** to review it.
 
-To explore without recording a drive, use **Trips → Load CSV test trip** in the local development version. The sample is labelled **Imported test data**.
+To explore without recording a drive, use **Trips → Load sample trip**. The sample appears under **Imported** as an **Example trip**.
 
 See the [user guide](docs/user-guide.md) for more, or read [how scoring works](docs/scoring.md).
 

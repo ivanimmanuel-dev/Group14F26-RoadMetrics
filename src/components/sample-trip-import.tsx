@@ -11,11 +11,10 @@ import { cloudTrips } from '@/storage/cloud-trips';
 import type { Trip } from '@/types/trip';
 
 type Props = { onImported?: (trip: Trip) => void | Promise<void> };
-export default function DevelopmentCsvImport(props: Props) {
-  if (!__DEV__) return null;
-  return <SelectedCsvImport {...props} />;
+export default function SampleTripImport(props: Props) {
+  return <SelectedSampleImport {...props} />;
 }
-function SelectedCsvImport(props: Props) {
+function SelectedSampleImport(props: Props) {
   const profile = useSelectedDriverProfile();
   return <Importer key={`${profile.account_id}:${profile.id}`} profile={profile} {...props} />;
 }
@@ -56,20 +55,20 @@ function Importer({ profile, onImported }: Props & { profile: DriverProfile }) {
       saveTrip: (trip, owner) => cloudTrips.saveTrip(trip, owner),
     });
     setBusy(true);
-    setMessage('Loading CSV test trip...');
+    setMessage('Loading sample trip...');
     try {
       const trip = await loader.current.load();
       if (!alive.current) return;
-      setMessage('Imported test trip saved. It is labelled as test data in your trips.');
+      setMessage('Sample trip saved. Find it under Imported.');
       try {
         await onImported?.(trip);
       } catch {
-        if (alive.current) setMessage('Imported test trip saved. Pull to refresh your history.');
+        if (alive.current) setMessage('Sample trip saved. Pull to refresh your history.');
       }
     } catch (error) {
       if (alive.current)
         setMessage(
-          `The CSV test trip could not be saved. Retry uses the same trip. ${error instanceof Error ? error.message : String(error)}`,
+          `The sample trip could not be saved. ${error instanceof Error ? error.message : String(error)}`,
         );
     } finally {
       starting.current = false;
@@ -79,11 +78,10 @@ function Importer({ profile, onImported }: Props & { profile: DriverProfile }) {
   return (
     <View style={styles.card}>
       <Text accessibilityRole="header" style={styles.heading}>
-        Development test data
+        Try a sample trip
       </Text>
       <Text style={styles.body}>
-        Load a synthetic 622-reading CSV for {profile.display_name}. It will appear as imported test
-        data.
+        Explore a sample route and driving score without recording a trip. It will appear under Imported.
       </Text>
       <Pressable
         accessibilityRole="button"
@@ -93,7 +91,7 @@ function Importer({ profile, onImported }: Props & { profile: DriverProfile }) {
         }}
         style={[styles.button, busy && styles.disabled]}
       >
-        <Text style={styles.buttonText}>{busy ? 'Loading CSV...' : 'Load CSV test trip'}</Text>
+        <Text style={styles.buttonText}>{busy ? 'Loading...' : 'Load sample trip'}</Text>
       </Pressable>
       {!!message && (
         <Text accessibilityRole="alert" style={styles.body}>

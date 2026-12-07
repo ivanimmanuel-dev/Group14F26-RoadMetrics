@@ -1,5 +1,5 @@
 import PendingTripSaves from '@/components/pending-trip-saves';
-import DevelopmentCsvImport from '@/components/development-csv-import';
+import SampleTripImport from '@/components/sample-trip-import';
 import { useSelectedDriverProfile } from '@/components/driver-profile-context';
 import Svg, { Path } from 'react-native-svg';
 import { randomUUID } from 'expo-crypto';
@@ -309,7 +309,7 @@ function SelectedDriverTrips({ profile }: { profile: DriverProfile }) {
         }
         ListFooterComponent={
           <View style={styles.listFooter}>
-            <DevelopmentCsvImport
+            <SampleTripImport
               onImported={async (trip) => {
                 if (trip.driverProfileId !== profile.id)
                   throw Error('The selected driver changed.');
