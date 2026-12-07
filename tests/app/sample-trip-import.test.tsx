@@ -60,7 +60,7 @@ test('retrying a failed save reuses its original trip identity', async () => {
   save.mockRejectedValueOnce(Error('offline')).mockResolvedValueOnce(undefined);
   await render(<SampleTripImport />);
   await fireEvent.press(screen.getByText('Load sample trip'));
-  expect(await screen.findByText(/could not be saved.*offline/)).toBeTruthy();
+  expect(await screen.findByText(/The sample trip could not be saved/)).toBeTruthy();
   await fireEvent.press(screen.getByText('Load sample trip'));
   await screen.findByText(/Sample trip saved/);
   expect(save.mock.calls[0][0].id).toBe(save.mock.calls[1][0].id);
@@ -69,7 +69,7 @@ test('an account switch is rejected before uploading to the save service', async
   current.mockResolvedValue({ id: 'other', account_id: 'other', display_name: 'Other' });
   await render(<SampleTripImport />);
   await fireEvent.press(screen.getByText('Load sample trip'));
-  expect(await screen.findByText(/account that owns/)).toBeTruthy();
+  expect(await screen.findByText(/The sample trip could not be saved/)).toBeTruthy();
   expect(save).not.toHaveBeenCalled();
 });
 test('a failed history refresh does not misreport a successful save', async () => {

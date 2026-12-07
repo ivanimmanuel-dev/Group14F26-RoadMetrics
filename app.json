@@ -33,7 +33,12 @@
           "imageWidth": 192
         }
       ],
-      "expo-status-bar",
+      [
+        "expo-status-bar",
+        {
+          "style": "dark"
+        }
+      ],
       "expo-web-browser",
       [
         "expo-location",

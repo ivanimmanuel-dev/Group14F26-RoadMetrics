@@ -21,6 +21,7 @@ function SelectedSampleImport(props: Props) {
 function Importer({ profile, onImported }: Props & { profile: DriverProfile }) {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
+  const [failed, setFailed] = useState(false);
   const alive = useRef(true);
   const starting = useRef(false);
   const loader = useRef<ReturnType<typeof createCsvTestTripLoader> | null>(null);
@@ -55,7 +56,8 @@ function Importer({ profile, onImported }: Props & { profile: DriverProfile }) {
       saveTrip: (trip, owner) => cloudTrips.saveTrip(trip, owner),
     });
     setBusy(true);
-    setMessage('Loading sample trip...');
+    setMessage('');
+    setFailed(false);
     try {
       const trip = await loader.current.load();
       if (!alive.current) return;
@@ -65,11 +67,11 @@ function Importer({ profile, onImported }: Props & { profile: DriverProfile }) {
       } catch {
         if (alive.current) setMessage('Sample trip saved.\nPull to refresh your history.');
       }
-    } catch (error) {
-      if (alive.current)
-        setMessage(
-          `The sample trip could not be saved. ${error instanceof Error ? error.message : String(error)}`,
-        );
+    } catch {
+      if (alive.current) {
+        setFailed(true);
+        setMessage('The sample trip could not be saved.\nPlease try again.');
+      }
     } finally {
       starting.current = false;
       if (alive.current) setBusy(false);
@@ -96,7 +98,7 @@ function Importer({ profile, onImported }: Props & { profile: DriverProfile }) {
       {!!message && (
         <Text
           accessibilityRole="alert"
-          style={[styles.body, message.startsWith('Sample trip saved.') && styles.centeredNotice]}
+          style={[styles.body, styles.centeredNotice, failed && styles.errorNotice]}
         >
           {message}
         </Text>
@@ -109,6 +111,12 @@ const styles = StyleSheet.create({
   heading: { fontSize: 17, fontWeight: '600', color: Palette.text },
   body: { fontSize: 14, lineHeight: 20, color: Palette.textSecondary },
   centeredNotice: { textAlign: 'center' },
+  errorNotice: {
+    color: Palette.amber,
+    backgroundColor: Palette.amberSoft,
+    padding: 12,
+    borderRadius: Radius.control,
+  },
   button: {
     minHeight: MinTouchTarget,
     backgroundColor: Palette.navy,

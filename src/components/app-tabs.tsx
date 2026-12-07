@@ -1,5 +1,12 @@
-import { Tabs, TabList, TabTrigger, TabSlot, type TabTriggerSlotProps } from 'expo-router/ui';
-import { useEffect, useState, type ComponentProps } from 'react';
+import {
+  Tabs,
+  TabList,
+  TabTrigger,
+  TabSlot,
+  defaultTabsSlotRender,
+  type TabTriggerSlotProps,
+} from 'expo-router/ui';
+import { cloneElement, useEffect, useState, type ComponentProps } from 'react';
 import {
   AccessibilityInfo,
   Animated,
@@ -14,6 +21,7 @@ import {
 } from 'react-native';
 
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import type { ScreenProps } from 'react-native-screens';
 
 import { MinTouchTarget, Palette, Radius } from '@/constants/palette';
 
@@ -48,6 +56,12 @@ const tabs = [
   },
 ] as const;
 
+function renderTabScreen(...args: Parameters<typeof defaultTabsSlotRender>) {
+  const screen = defaultTabsSlotRender(...args);
+  // Native tab screens otherwise restore light status icons on focus.
+  return screen ? cloneElement<ScreenProps>(screen, { statusBarStyle: 'dark' }) : null;
+}
+
 export default function AppTabs() {
   const insets = useSafeAreaInsets();
   const [reducedMotion, setReducedMotion] = useState(true);
@@ -70,7 +84,7 @@ export default function AppTabs() {
   }, []);
   return (
     <Tabs style={styles.shell}>
-      <TabSlot style={styles.screen} />
+      <TabSlot style={styles.screen} renderFn={renderTabScreen} />
       <TabList
         style={[
           styles.bar,
