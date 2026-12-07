@@ -2,7 +2,7 @@
 
 ## Record a trip
 
-Choose a driver, open **Home**, and tap **Start Trip**. Allow precise location access when asked. Keep RoadMetrics open on Home while recording; leaving the recording screen or putting the app in the background pauses GPS collection.
+Choose a driver, open **Home**, and tap **Start Trip**. Allow precise location access when asked. In an installed Android build, recording continues when you switch apps or lock the phone. Android shows a recording notification; open RoadMetrics and tap **End Trip** to stop. In Expo Go, keep Home open while recording because it cannot run the Android recording service.
 
 Tap **End Trip** to save. Open **Trips** to review the route, duration and maximum speed. Use the expand button on a saved route to zoom and move around the map.
 
@@ -10,7 +10,7 @@ GPS positions are estimates. They may shift slightly while the phone is stationa
 
 ## Resume or retry
 
-If recording is interrupted, Home explains what happened. Choose **Resume Trip** to continue collecting locations, or **End Trip** to finish with the readings already collected. Trip duration includes the time between the original start and end, including interruptions.
+Force-closing the app, restarting the phone, revoking location permission, or Android stopping the service can interrupt recording. Home explains what happened when you return. Choose **Resume Trip** to continue collecting locations, or **End Trip** to finish with the readings already collected. Trip duration includes the time between the original start and end, including interruptions.
 
 If a save fails, retry from Home or open **Trips** and choose **Retry pending saves**. Pending drafts stay on the device and belong to the account that recorded them. Repeated retries save the same trip rather than creating extra copies.
 
@@ -38,7 +38,7 @@ Open a trip you own, choose **Delete trip**, and confirm. This permanently remov
 
 ## Try an example
 
-When running locally in Expo, open **Trips > Load CSV test trip**. This loads a bundled synthetic example with fictional coordinates, labelled as imported test data. It contains 622 readings over 11 minutes 2 seconds, reaches 83.7 km/h and produces a score of 96. Loading it again reuses the saved example; deleting it allows a fresh copy to be loaded.
+Open **Trips > Load sample trip** to try a simulated trip with fictional coordinates. It appears under **Imported** as an **Example trip**. It contains 622 readings over 11 minutes 2 seconds, reaches 83.7 km/h and produces a score of 96. Loading it again reuses the saved example; deleting it allows a fresh copy to be loaded.
 
 ## Staff activity
 

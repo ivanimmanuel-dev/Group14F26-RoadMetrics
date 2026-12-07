@@ -1,3 +1,4 @@
+import { backgroundRecordingEnabled, createBackgroundRecorder } from '@/lib/background-recording';
 import SelectedDriverCard from '@/components/selected-driver-card';
 import { useOptionalDriverProfile } from '@/components/driver-profile-context';
 import { ScreenSafeArea } from '@/components/screen-safe-area';
@@ -29,7 +30,9 @@ import Svg, { Path, Rect } from 'react-native-svg';
 
 export default function HomeScreen() {
   const selectedProfile = useOptionalDriverProfile();
-  const recorder = useRef<ReturnType<typeof createTripRecorder> | null>(null);
+  const recorder = useRef<
+    ReturnType<typeof createTripRecorder> | ReturnType<typeof createBackgroundRecorder> | null
+  >(null);
   const [state, setState] = useState<RecorderState>({
     phase: 'loading',
     trip: null,
@@ -44,7 +47,8 @@ export default function HomeScreen() {
 
   useFocusEffect(
     useCallback(() => {
-      const current = createTripRecorder({
+      setNow(Date.now());
+      const options = {
         profile: async () => {
           const current = await getCurrentDriverProfile();
           if (selectedProfile && current.id !== selectedProfile.id)
@@ -52,7 +56,10 @@ export default function HomeScreen() {
           return current;
         },
         permission: async () => (await Location.requestForegroundPermissionsAsync()).granted,
-        watch: (reading, error) =>
+        watch: (
+          reading: Parameters<typeof Location.watchPositionAsync>[1],
+          error: Parameters<typeof Location.watchPositionAsync>[2],
+        ) =>
           Location.watchPositionAsync(
             {
               accuracy: Location.Accuracy.High,
@@ -63,13 +70,18 @@ export default function HomeScreen() {
             error,
           ),
         storage: AsyncStorage,
-        save: (trip, owner) => cloudTrips.saveTrip(trip, owner),
+        save: (trip: import('@/types/trip').Trip, owner: string) =>
+          cloudTrips.saveTrip(trip, owner),
         uuid: randomUUID,
         now: Date.now,
-      });
+      };
+      const current = backgroundRecordingEnabled
+        ? createBackgroundRecorder(options)
+        : createTripRecorder(options);
       recorder.current = current;
       const unsubscribe = current.subscribe(() => {
         const snapshot = current.getSnapshot();
+        if (snapshot.phase === 'recording') setNow(Date.now());
         setState(snapshot);
         if (snapshot.phase === 'saved') setLatestSave(snapshot.trip);
       });
@@ -80,22 +92,23 @@ export default function HomeScreen() {
         if (checking || current.getSnapshot().phase !== 'recording') return;
         checking = true;
         try {
+          if (backgroundRecordingEnabled) await current.initialize();
           const permission = await Location.getForegroundPermissionsAsync();
           if (recorder.current === current && !permission.granted) {
-            current.interrupt(
+            void current.interrupt(
               'Location permission was withdrawn. Existing readings were retained.',
             );
           }
         } catch {
           if (recorder.current === current)
-            current.interrupt('Could not verify location permission. Resume to retry.');
+            void current.interrupt('Could not verify location permission. Resume to retry.');
         } finally {
           checking = false;
         }
       }
       const appState = AppState.addEventListener('change', (next) => {
-        if (next === 'background')
-          current.interrupt('App moved to the background. Resume to collect locations again.');
+        if (next === 'background' && !backgroundRecordingEnabled)
+          void current.interrupt('App moved to the background. Resume to collect locations again.');
         if (next === 'active') void checkPermission();
       });
       const permissionTimer = setInterval(() => {
@@ -265,7 +278,11 @@ export default function HomeScreen() {
                 <Text
                   accessibilityRole="alert"
                   style={
-                    phase === 'save-failed' ? [styles.subtitle, styles.centeredNotice] : undefined
+                    phase === 'save-failed' ||
+                    notice === 'Allow notifications in Android settings.' ||
+                    notice === 'Couldn\u2019t start recording. Please try again.'
+                      ? [styles.subtitle, styles.centeredNotice]
+                      : undefined
                   }
                 >
                   {notice}

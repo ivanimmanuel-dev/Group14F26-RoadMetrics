@@ -47,6 +47,16 @@ const profileLocks = new Map<
   { tripId: string | null; endedAt: string | null; phase: RecorderState['phase'] }
 >();
 
+export function setBackgroundRecordingLock(
+  ownerId: string,
+  profileId: string,
+  trip: Pick<Trip, 'id' | 'endedAt' | 'status'> | null,
+) {
+  const key = `${ownerId}:${profileId}`;
+  if (trip) profileLocks.set(key, { tripId: trip.id, endedAt: trip.endedAt, phase: trip.status });
+  else profileLocks.delete(key);
+}
+
 export function isProfileRecording(ownerId: string, profileId: string) {
   return preparingRecorders.size > 0 || profileLocks.has(`${ownerId}:${profileId}`);
 }

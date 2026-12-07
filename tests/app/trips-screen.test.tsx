@@ -62,9 +62,11 @@ test('the real Trips screen saves, refreshes and opens history for the selected 
     </ThemeProvider>,
   );
   await waitFor(() => expect(list).toHaveBeenCalledWith(selected.id));
+  expect(screen.queryByText('Save example trip')).toBeNull();
   await fireEvent.press(screen.getByRole('tab', { name: 'Recorded' }));
-  await fireEvent.press(screen.getByText('Load CSV test trip'));
-  expect(await screen.findByText(/Imported test trip saved/)).toBeTruthy();
+  await fireEvent.press(screen.getByText('Load sample trip'));
+  await waitFor(() => expect(list).toHaveBeenCalledTimes(2));
+  await waitFor(() => expect(screen.queryByText('Load sample trip')).toBeNull());
   expect(screen.getByRole('tab', { name: 'Recorded', selected: true })).toBeTruthy();
   await fireEvent.press(screen.getByRole('tab', { name: 'Imported' }));
   expect(await screen.findAllByText('Imported')).toHaveLength(2);
@@ -91,9 +93,9 @@ test('a refresh failure reaches the importer while preserving successful-save st
     </ThemeProvider>,
   );
   await waitFor(() => expect(list).toHaveBeenCalledTimes(1));
-  await fireEvent.press(screen.getByText('Load CSV test trip'));
+  await fireEvent.press(screen.getByText('Load sample trip'));
   expect(
-    await screen.findByText('Imported test trip saved. Pull to refresh your history.'),
+    await screen.findByText('Sample trip saved. Pull to refresh your history.'),
   ).toBeTruthy();
   expect(screen.getByText('Trips could not be loaded')).toBeTruthy();
   expect(save).toHaveBeenCalledTimes(1);
@@ -122,4 +124,37 @@ test('history shows score values without extra analysis badges', async () => {
   expect(screen.queryByText('No saved analysis')).toBeNull();
   expect(screen.getAllByText('--')).toHaveLength(2);
   expect(screen.getAllByText('Score')).toHaveLength(3);
+});
+
+
+test('recorded trips keep the sample loader available, including under the Imported filter', async () => {
+  const sample = createCsvTestTrip({ id: 'recorded', driverProfileId: selected.id });
+  list.mockResolvedValue([{ ...sample, source: 'gps', isExample: false }]);
+  await render(
+    <ThemeProvider value={DefaultTheme}>
+      <DriverProfileProvider value={selected}>
+        <TripsScreen />
+      </DriverProfileProvider>
+    </ThemeProvider>,
+  );
+  expect(await screen.findByText('Load sample trip')).toBeTruthy();
+  await fireEvent.press(screen.getByRole('tab', { name: 'Imported' }));
+  expect(screen.getByText('No matching trips')).toBeTruthy();
+  expect(screen.getByText('Load sample trip')).toBeTruthy();
+});
+
+test('an existing imported trip hides the sample loader even when the Recorded filter is empty', async () => {
+  list.mockResolvedValue([createCsvTestTrip({ id: 'imported', driverProfileId: selected.id })]);
+  await render(
+    <ThemeProvider value={DefaultTheme}>
+      <DriverProfileProvider value={selected}>
+        <TripsScreen />
+      </DriverProfileProvider>
+    </ThemeProvider>,
+  );
+  await screen.findByText('Example trip');
+  expect(screen.queryByText('Load sample trip')).toBeNull();
+  await fireEvent.press(screen.getByRole('tab', { name: 'Recorded' }));
+  expect(screen.getByText('No matching trips')).toBeTruthy();
+  expect(screen.queryByText('Load sample trip')).toBeNull();
 });

@@ -17,6 +17,7 @@ export default function RouteMap({ route }: { route: TripRoute }) {
   const [expanded, setExpanded] = useState(false);
   const insets = useSafeAreaInsets();
   const android = Platform.OS === 'android';
+  const nativeBackFeedback = android && !__DEV__;
   const close = () => setExpanded(false);
 
   if (route.points.length === 0) {
@@ -56,7 +57,15 @@ export default function RouteMap({ route }: { route: TripRoute }) {
                 accessibilityRole="button"
                 accessibilityLabel="Close"
                 onPress={close}
-                style={({ pressed }) => [styles.closeButton, pressed && styles.controlPressed]}
+                android_ripple={
+                  nativeBackFeedback
+                    ? { color: `${Palette.navy}1F`, borderless: true, radius: MinTouchTarget / 2 }
+                    : undefined
+                }
+                style={({ pressed }) => [
+                  styles.closeButton,
+                  pressed && !nativeBackFeedback && styles.controlPressed,
+                ]}
               >
                 <Svg aria-hidden width={22} height={22} viewBox="0 0 24 24" fill="none">
                   <Path

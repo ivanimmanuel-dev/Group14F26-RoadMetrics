@@ -1,8 +1,7 @@
 import PendingTripSaves from '@/components/pending-trip-saves';
-import DevelopmentCsvImport from '@/components/development-csv-import';
+import SampleTripImport from '@/components/sample-trip-import';
 import { useSelectedDriverProfile } from '@/components/driver-profile-context';
 import Svg, { Path } from 'react-native-svg';
-import { randomUUID } from 'expo-crypto';
 import { router, useFocusEffect } from 'expo-router';
 import { FadePressable } from '@/components/trips/fade-pressable';
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -21,7 +20,6 @@ import {
 import { ScreenSafeArea } from '@/components/screen-safe-area';
 import { LoadingMessage, StateMessage } from '@/components/trips/state-message';
 import { MinTouchTarget, Palette, Radius } from '@/constants/palette';
-import { statisticsExampleTrip } from '@/fixtures/trips';
 import { formatDuration, formatShortDate, formatTime } from '@/lib/trip-format';
 import {
   filterTripHistory,
@@ -57,8 +55,7 @@ function SelectedDriverTrips({ profile }: { profile: DriverProfile }) {
   const [filterPosition] = useState(() => new Animated.Value(0));
   const [reducedMotion, setReducedMotion] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
-  const [saving, setSaving] = useState(false);
-  const [saveFailed, setSaveFailed] = useState(false);
+  const [sampleAvailable, setSampleAvailable] = useState(false);
 
   useEffect(() => {
     let mounted = true;
@@ -111,6 +108,7 @@ function SelectedDriverTrips({ profile }: { profile: DriverProfile }) {
             ? historySnapshot.current.rows
             : buildTripHistory(entries);
         historySnapshot.current = { entries, rows };
+        setSampleAvailable(!rows.some((row) => row.source === 'csv'));
         setState((current) =>
           current.kind === 'ready' && current.rows === rows ? current : { kind: 'ready', rows },
         );
@@ -141,21 +139,6 @@ function SelectedDriverTrips({ profile }: { profile: DriverProfile }) {
   function retry() {
     setState({ kind: 'loading' });
     void load();
-  }
-
-  async function saveExample() {
-    setSaving(true);
-    setSaveFailed(false);
-    try {
-      await cloudTrips.saveTrip(
-        { ...statisticsExampleTrip, id: randomUUID(), driverProfileId: profile.id },
-        profile.account_id,
-      );
-      await load();
-    } catch {
-      setSaveFailed(true);
-    }
-    setSaving(false);
   }
 
   const openTrip = useCallback(
@@ -287,18 +270,8 @@ function SelectedDriverTrips({ profile }: { profile: DriverProfile }) {
               <StateMessage
                 title="No trips yet"
                 message="Recorded and imported trips appear here."
-                actionLabel={saving ? 'Saving…' : 'Save example trip'}
-                actionDisabled={saving}
-                onAction={saveExample}
               />
             ) : null}
-            {saveFailed ? (
-              <View accessibilityRole="alert" style={styles.exampleSaveNotice}>
-                <Text style={styles.exampleSaveTitle}>The example trip could not be saved.</Text>
-                <Text style={styles.exampleSaveMessage}>Please try again.</Text>
-              </View>
-            ) : null}
-
             {rows.length > 0 && visibleGroups.length === 0 ? (
               <StateMessage
                 title="No matching trips"
@@ -308,15 +281,17 @@ function SelectedDriverTrips({ profile }: { profile: DriverProfile }) {
           </View>
         }
         ListFooterComponent={
-          <View style={styles.listFooter}>
-            <DevelopmentCsvImport
-              onImported={async (trip) => {
-                if (trip.driverProfileId !== profile.id)
-                  throw Error('The selected driver changed.');
-                await load(true);
-              }}
-            />
-          </View>
+          sampleAvailable && state.kind !== 'loading' ? (
+            <View style={styles.listFooter}>
+              <SampleTripImport
+                onImported={async (trip) => {
+                  if (trip.driverProfileId !== profile.id)
+                    throw Error('The selected driver changed.');
+                  await load(true);
+                }}
+              />
+            </View>
+          ) : undefined
         }
       />
     </ScreenSafeArea>
@@ -496,12 +471,4 @@ const styles = StyleSheet.create({
   scoreValue: { fontSize: 26, fontWeight: '700', color: Palette.teal },
   scoreMissing: { color: Palette.textSecondary },
   scoreLabel: { fontSize: 12, color: Palette.textSecondary },
-  exampleSaveNotice: {
-    backgroundColor: Palette.amberSoft,
-    borderRadius: Radius.card,
-    padding: 16,
-    gap: 4,
-  },
-  exampleSaveTitle: { color: Palette.amber, textAlign: 'center', fontSize: 15, fontWeight: '700' },
-  exampleSaveMessage: { color: Palette.amber, textAlign: 'center', fontSize: 14, lineHeight: 20 },
 });

@@ -1,5 +1,6 @@
 import { Image } from 'expo-image';
 import * as SplashScreen from 'expo-splash-screen';
+import { StatusBar } from 'expo-status-bar';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Animated, { Easing, Keyframe } from 'react-native-reanimated';
@@ -53,7 +54,7 @@ export function AnimatedSplashOverlay() {
     </View>
   );
 
-  return animate ? (
+  const overlay = animate ? (
     <Animated.View
       entering={splashKeyframe.duration(DURATION).withCallback((finished) => {
         'worklet';
@@ -69,6 +70,12 @@ export function AnimatedSplashOverlay() {
     </Animated.View>
   ) : (
     <View style={styles.splashOverlay}>{image}</View>
+  );
+  return (
+    <>
+      <StatusBar style="light" />
+      {overlay}
+    </>
   );
 }
 

@@ -8,7 +8,6 @@ import { ScreenSafeArea } from '@/components/screen-safe-area';
 import RouteMap from '@/components/trips/route-map';
 import { LoadingMessage, StateMessage } from '@/components/trips/state-message';
 import { Palette, Radius } from '@/constants/palette';
-import { statisticsExampleTrip } from '@/fixtures/trips';
 import { SavedTripNotFoundError } from '@/lib/local-trip-store';
 import {
   formatDuration,
@@ -28,17 +27,26 @@ type ScreenState =
 
 export default function SavedTripScreen() {
   const params = useLocalSearchParams<{ tripId?: string; driverProfileId?: string }>();
-  const tripId = params.tripId ?? statisticsExampleTrip.id;
-  const profileId = params.driverProfileId ?? statisticsExampleTrip.driverProfileId;
+  const tripId = params.tripId;
+  const profileId = params.driverProfileId;
   return <SavedTripDetails key={`${profileId}:${tripId}`} tripId={tripId} profileId={profileId} />;
 }
 
-function SavedTripDetails({ tripId, profileId }: { tripId: string; profileId: string }) {
-  const [state, setState] = useState<ScreenState>({ kind: 'loading' });
+function SavedTripDetails({ tripId, profileId }: { tripId?: string; profileId?: string }) {
+  const [state, setState] = useState<ScreenState>({ kind: tripId && profileId ? 'loading' : 'missing' });
   const [attempt, setAttempt] = useState(0);
 
   useFocusEffect(
     useCallback(() => {
+      if (
+        typeof tripId !== 'string' ||
+        !tripId.trim() ||
+        typeof profileId !== 'string' ||
+        !profileId.trim()
+      ) {
+        setState({ kind: 'missing' });
+        return;
+      }
       let active = true;
       loadTripWithStatistics(cloudTrips.getTrip, profileId, tripId)
         .then((result) => {

@@ -1,5 +1,6 @@
+import { stopActiveRecording } from '@/lib/recording-lifecycle';
 import AnalysisReportSync from './analysis-report-sync';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   ActivityIndicator,
   Pressable,
@@ -23,6 +24,7 @@ import {
 } from '@/components/driver-profile-context';
 
 export default function AuthGate({ children }: { children: ReactNode }) {
+  const recordingAccount = useRef<string | null | undefined>(undefined);
   const [userId, setUserId] = useState<string | null | undefined>(undefined);
   const [readyFor, setReadyFor] = useState<string | null>(null);
   const [profile, setProfile] = useState<DriverProfile | null>(null);
@@ -40,6 +42,12 @@ export default function AuthGate({ children }: { children: ReactNode }) {
     } = supabase.auth.onAuthStateChange((_event, session) => {
       if (active) {
         const nextUserId = session?.user.id ?? null;
+        if (recordingAccount.current !== undefined && recordingAccount.current !== nextUserId) {
+          void stopActiveRecording().catch(() => {
+            console.warn('Could not stop recording after the account changed.');
+          });
+        }
+        recordingAccount.current = nextUserId;
         setReadyFor((current) => (current === nextUserId ? current : null));
         setUserId(nextUserId);
       }

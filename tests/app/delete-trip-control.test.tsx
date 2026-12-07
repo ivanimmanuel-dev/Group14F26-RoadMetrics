@@ -10,9 +10,11 @@ import { SavedTripNotFoundError } from '@/lib/local-trip-store';
 jest.mock('@/storage/cloud-trips', () => ({
   cloudTrips: { deleteTrip: jest.fn(), getTrip: jest.fn() },
 }));
+let mockRouteParams: { tripId?: string; driverProfileId?: string } = {};
+
 jest.mock('expo-router', () => ({
   router: { replace: jest.fn() },
-  useLocalSearchParams: () => ({ tripId: 'trip', driverProfileId: 'driver' }),
+  useLocalSearchParams: () => mockRouteParams,
   useFocusEffect: (callback: () => () => void) => require('react').useEffect(callback, [callback]),
 }));
 jest.mock('@/components/screen-safe-area', () => ({
@@ -37,6 +39,7 @@ const ui = (value = profile, data = trip) => (
 );
 beforeEach(() => {
   jest.resetAllMocks();
+  mockRouteParams = { tripId: 'trip', driverProfileId: 'driver' };
   jest.mocked(cloudTrips.deleteTrip).mockResolvedValue(undefined);
   jest.mocked(cloudTrips.getTrip).mockResolvedValue(trip);
 });
@@ -154,5 +157,20 @@ test.each([
     );
     expect(notices).toHaveLength(notice ? 1 : 0);
     if (notice) expect(screen.getByText(notice)).toBeTruthy();
+  },
+);
+
+
+test.each([{ tripId: 'trip' }, { driverProfileId: 'driver' }, {}])(
+  'incomplete trip links show unavailable without fetching example records: %j',
+  async (params) => {
+    mockRouteParams = params;
+    await render(
+      <DriverProfileProvider value={profile}>
+        <SavedTripScreen />
+      </DriverProfileProvider>,
+    );
+    expect(await screen.findByText('Trip not available')).toBeTruthy();
+    expect(cloudTrips.getTrip).not.toHaveBeenCalled();
   },
 );
