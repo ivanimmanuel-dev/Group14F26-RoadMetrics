@@ -1,4 +1,4 @@
-const { withFinalizedMod } = require('@expo/config-plugins');
+const { withAndroidStyles, withFinalizedMod } = require('@expo/config-plugins');
 const fs = require('node:fs/promises');
 const path = require('node:path');
 
@@ -8,8 +8,20 @@ const rule = `# Preserve the constructor used by Room during WorkManager startup
     public <init>();
 }`;
 
-module.exports = (config) =>
-  withFinalizedMod(config, [
+module.exports = (config) => {
+  config = withAndroidStyles(config, (config) => {
+    const theme = config.modResults.resources.style?.find((style) => style.$.name === 'AppTheme');
+    if (!theme) throw new Error('Android AppTheme was not generated.');
+    theme.item ??= [];
+    // The headers stay light even when Android selects its dark native theme.
+    for (const name of ['colorControlHighlight', 'android:colorControlHighlight']) {
+      const existing = theme.item.find((item) => item.$.name === name);
+      if (existing) existing._ = '#1F0E1A2B';
+      else theme.item.push({ $: { name }, _: '#1F0E1A2B' });
+    }
+    return config;
+  });
+  return withFinalizedMod(config, [
     'android',
     async (config) => {
       const resources = path.join(config.modRequest.platformProjectRoot, 'app', 'src', 'main', 'res', 'mipmap-anydpi-v26');
@@ -29,3 +41,4 @@ module.exports = (config) =>
       return config;
     },
   ]);
+};

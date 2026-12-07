@@ -2,6 +2,7 @@ jest.mock('@/lib/background-recording', () => ({ backgroundRecordingEnabled: fal
 jest.mock('@/components/staff-activity-entry', () => () => null);
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react-native';
 import * as Location from 'expo-location';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import HomeScreen from '../../src/app/index';
 import { DeletedTripError } from '@/lib/pending-trip-store';
 import { cloudTrips } from '@/storage/cloud-trips';
@@ -189,4 +190,33 @@ test('Home Retry Save explains permanent deletion and enables a new recording', 
   expect(screen.queryByText('Retry Save')).toBeNull();
   await fireEvent.press(screen.getByText('Start Trip'));
   expect(await screen.findByText('Trip in progress')).toBeTruthy();
+});
+
+
+test('restored recording shows current elapsed time before the first interval tick', async () => {
+  jest.useFakeTimers();
+  const initialTime = Date.parse('2026-12-06T12:00:30Z');
+  jest.setSystemTime(initialTime);
+  jest.mocked(AsyncStorage.getItem).mockResolvedValueOnce(JSON.stringify({
+    id: 'recovered-timer',
+    driverProfileId: 'driver',
+    startedAt: '2026-12-06T12:00:00Z',
+    endedAt: null,
+    source: 'gps',
+    status: 'interrupted',
+    samples: [],
+    interruptions: [],
+  }));
+  watch.mockResolvedValue({ remove: jest.fn() });
+  try {
+    await renderHome();
+    await screen.findByText('Recording interrupted');
+    jest.setSystemTime(initialTime + 60_000);
+    await fireEvent.press(screen.getByText('Resume Trip'));
+    await screen.findByText('Trip in progress');
+    expect(screen.getByText('Elapsed time: 1 min 30 sec')).toBeTruthy();
+  } finally {
+    await cleanup();
+    jest.useRealTimers();
+  }
 });

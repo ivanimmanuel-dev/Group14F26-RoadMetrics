@@ -1,5 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import RouteMap from '@/components/trips/route-map';
+import { Platform, processColor } from 'react-native';
 import type { TripRoute } from '@/lib/trip-route';
 
 jest.mock('@/components/screen-safe-area', () => ({
@@ -45,4 +46,30 @@ test('a trip without a route has no expand control', async () => {
   await render(<RouteMap route={{ points: [], segments: [], hasGaps: false }} />);
   expect(screen.getByText('Route unavailable')).toBeTruthy();
   expect(screen.queryByRole('button', { name: 'Expand route map' })).toBeNull();
+});
+
+
+test('release Android map back button retains native press feedback on light headers', async () => {
+  const originalDev = __DEV__;
+  const originalOS = Platform.OS;
+  try {
+    Reflect.set(globalThis, '__DEV__', false);
+    Object.defineProperty(Platform, 'OS', { configurable: true, value: 'android' });
+    await render(<RouteMap route={{ points, segments: [points], hasGaps: false }} />);
+    await fireEvent.press(screen.getByRole('button', { name: 'Expand route map' }));
+    expect(screen.getByRole('button', { name: 'Close' })).toHaveProp(
+      'nativeBackgroundAndroid',
+      expect.objectContaining({
+        type: 'RippleAndroid',
+        color: processColor('#0E1A2B1F'),
+        borderless: true,
+        rippleRadius: 24,
+      }),
+    );
+    await fireEvent.press(screen.getByRole('button', { name: 'Close' }));
+    expect(screen.queryByRole('button', { name: 'Close' })).toBeNull();
+  } finally {
+    Reflect.set(globalThis, '__DEV__', originalDev);
+    Object.defineProperty(Platform, 'OS', { configurable: true, value: originalOS });
+  }
 });

@@ -47,6 +47,7 @@ export default function HomeScreen() {
 
   useFocusEffect(
     useCallback(() => {
+      setNow(Date.now());
       const options = {
         profile: async () => {
           const current = await getCurrentDriverProfile();
@@ -80,6 +81,7 @@ export default function HomeScreen() {
       recorder.current = current;
       const unsubscribe = current.subscribe(() => {
         const snapshot = current.getSnapshot();
+        if (snapshot.phase === 'recording') setNow(Date.now());
         setState(snapshot);
         if (snapshot.phase === 'saved') setLatestSave(snapshot.trip);
       });

@@ -110,6 +110,7 @@ test('uses one foreground service, durable task deliveries and one save after re
       expect.objectContaining({
         foregroundService: expect.objectContaining({
           notificationTitle: 'RoadMetrics is recording',
+          notificationBody: 'Open RoadMetrics to view your trip',
           killServiceOnDestroy: true,
         }),
       }),
