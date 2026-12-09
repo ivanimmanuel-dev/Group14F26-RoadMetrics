@@ -11,6 +11,12 @@ Record your drives, look back at your routes, and understand your driving habits
 
 ### Your trips, with more detail
 
+
+
+https://github.com/user-attachments/assets/43893940-1bb1-472d-a00d-6a3a4c624908
+
+
+
 Save a trip and revisit its route, duration, and top speed. See where rapid acceleration, hard braking, or speed-threshold events occurred, with the readings behind each event.
 
 A driving score helps you review each trip, while **Progress** lets you compare your results over time.
