@@ -9,13 +9,9 @@
 
 Record your drives, look back at your routes, and understand your driving habits. RoadMetrics brings your trips, driving scores, and progress together in one place.
 
-### Your trips, with more detail
-
-
-
 https://github.com/user-attachments/assets/43893940-1bb1-472d-a00d-6a3a4c624908
 
-
+### Your trips, with more detail
 
 Save a trip and revisit its route, duration, and top speed. See where rapid acceleration, hard braking, or speed-threshold events occurred, with the readings behind each event.
 
